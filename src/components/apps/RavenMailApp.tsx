@@ -34,6 +34,7 @@ interface RavenMailAppProps {
   isSigningIn: boolean;
   authError: string | null;
   onSignIn: () => Promise<string | null>;
+  onConnectGmail?: () => Promise<string | null>;
   onSignOut: () => Promise<void>;
 }
 
@@ -44,6 +45,7 @@ export function RavenMailApp({
   isSigningIn,
   authError,
   onSignIn,
+  onConnectGmail,
   onSignOut,
 }: RavenMailAppProps) {
   const [folder, setFolder] = useState<MailFolder>('INBOX');
@@ -114,7 +116,7 @@ export function RavenMailApp({
 
   const handleConnect = async () => {
     setLoadError(null);
-    const token = await onSignIn();
+    const token = await (onConnectGmail ? onConnectGmail() : onSignIn());
     if (token) {
       await loadInbox(token);
     }
@@ -158,8 +160,8 @@ export function RavenMailApp({
 
           <p className="text-[14px] text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed">
             {user
-              ? 'Váš účet Raven zůstává přihlášen. Pro načtení aktuální pošty ze služby Gmail (pouze ke čtení) prosím obnovte přístup jedním kliknutím.'
-              : 'Po přihlášení přes Google zůstanete v Ravenu trvale přihlášení — Gmail, Disk, Kalendář i aktivita se synchronizují automaticky.'}
+              ? 'Váš účet Raven je úspěšně přihlášen bez přístupu k e-mailům. Pokud chcete číst doručenou poštu přímo zde, můžete volitelně povolit přístup ke službě Gmail (pouze ke čtení) — nebo rovnou otevřít webovou verzi Gmailu.'
+              : 'Po přihlášení přes Google zůstanete v Ravenu trvale přihlášení. Přístup ke čtení e-mailů v Gmailu je zcela volitelný a můžete ho povolit později.'}
           </p>
 
           <ul className="mt-5 space-y-2.5 text-[12.5px] text-[#5F6368] dark:text-[#9AA0A6]">
@@ -172,6 +174,10 @@ export function RavenMailApp({
               Trvalé přihlášení v desktopové verzi pro Windows
             </li>
           </ul>
+
+          <p className="mt-4 rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-800 dark:text-amber-200">
+            Poznámka: Přímé čtení schránky přes Gmail API je v testovacím režimu Googlu dostupné jen pro schválené testovací účty. Pokud Google zobrazí chybu 403, použijte tlačítko „Otevřít web“.
+          </p>
 
           {(authError || loadError) && (
             <div
@@ -188,10 +194,10 @@ export function RavenMailApp({
               disabled={isSigningIn}
               label={
                 isSigningIn
-                  ? 'Přihlašuji…'
+                  ? 'Připojuji…'
                   : user
-                    ? 'Obnovit přístup'
-                    : 'Přihlásit se přes Google'
+                    ? 'Povolit čtení Gmailu'
+                    : 'Připojit Gmail přes Google'
               }
               className="flex-1"
             />

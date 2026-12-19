@@ -21,11 +21,19 @@ export const auth = getAuth(app);
 // Keep the user signed into their Raven Google account persistently across restarts
 setPersistence(auth, browserLocalPersistence).catch(() => {});
 
-const provider = new GoogleAuthProvider();
+// Basic provider requests only default identity scopes (openid, profile, email) so
+// every Google account can sign into Raven without triggering restricted-scope verification.
+const basicProvider = new GoogleAuthProvider();
+basicProvider.setCustomParameters({
+  prompt: 'select_account',
+});
+
+// Separate provider used ONLY when the user explicitly opts into reading Gmail inside Raven.
+const gmailProvider = new GoogleAuthProvider();
 for (const scope of SCOPES) {
-  provider.addScope(scope);
+  gmailProvider.addScope(scope);
 }
-provider.setCustomParameters({
+gmailProvider.setCustomParameters({
   prompt: 'select_account',
 });
 
@@ -66,8 +74,35 @@ export async function signInWithGoogleForRaven(): Promise<{
   accessToken: string | null;
 }> {
   isSigningIn = true;
+  const previousUid = auth.currentUser?.uid ?? null;
   try {
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, basicProvider);
+    if (previousUid && previousUid !== result.user.uid) {
+      cachedAccessToken = null;
+    }
+    return { user: result.user, accessToken: cachedAccessToken };
+  } finally {
+    isSigningIn = false;
+  }
+}
+
+export async function connectGmailWithGoogle(): Promise<{
+  user: User;
+  accessToken: string | null;
+}> {
+  isSigningIn = true;
+  try {
+    if (auth.currentUser?.email) {
+      gmailProvider.setCustomParameters({
+        prompt: 'consent',
+        login_hint: auth.currentUser.email,
+      });
+    } else {
+      gmailProvider.setCustomParameters({
+        prompt: 'select_account',
+      });
+    }
+    const result = await signInWithPopup(auth, gmailProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (credential?.accessToken) {
       cachedAccessToken = credential.accessToken;

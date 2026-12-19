@@ -30,6 +30,7 @@ import {
   testConnection,
 } from './core/cloudSync';
 import {
+  connectGmailWithGoogle,
   signInWithGoogleForRaven,
   signOutFromRaven,
   subscribeGoogleAuth,
@@ -318,6 +319,37 @@ export default function App() {
     pushHistoryEntryToCloud(authUser.uid, latest).catch(() => {});
   }, [authUser, state.history, state.settings.clearHistoryOnExit]);
 
+  const formatAuthError = (err: unknown, isGmailScope: boolean): string => {
+    const code =
+      typeof err === 'object' && err && 'code' in err
+        ? String((err as { code?: string }).code)
+        : '';
+    const message =
+      err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return 'Přihlášení bylo zrušeno. Zkuste to prosím znovu.';
+    }
+    if (code === 'auth/popup-blocked') {
+      return 'Prohlížeč zablokoval vyskakovací okno. Povolte vyskakovací okna a zkuste to znovu.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return 'Tato doména zatím není povolená pro přihlášení přes Google v nastavení Firebase.';
+    }
+    if (
+      isGmailScope &&
+      (code === 'auth/access-denied' || /access_denied|403|verification|test/i.test(message))
+    ) {
+      return 'Google zatím blokuje přímé čtení Gmailu (chyba 403), protože aplikace není ověřena pro Gmail API. Použijte tlačítko „Otevřít web“ nebo přidejte účet mezi testovací uživatele v Google Cloud Console.';
+    }
+    if (code === 'auth/access-denied' || /access_denied/i.test(message)) {
+      return 'Google přístup zamítl (chyba 403: access_denied). Zkontrolujte testovací uživatele v Google Cloud Console nebo zkuste jiný účet.';
+    }
+    return isGmailScope
+      ? 'Nepodařilo se připojit přístup ke čtení Gmailu. Poštu můžete mezitím otevřít přímo na mail.google.com.'
+      : 'Nepodařilo se přihlásit přes Google. Zkuste to prosím znovu.';
+  };
+
   const handleGoogleSignIn = async (): Promise<string | null> => {
     setIsSigningIn(true);
     setAuthError(null);
@@ -328,14 +360,24 @@ export default function App() {
       markOnboardingDone();
       return result.accessToken;
     } catch (err) {
-      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('Přihlášení bylo zrušeno. Zkuste to prosím znovu.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Prohlížeč zablokoval vyskakovací okno. Povolte vyskakovací okna a zkuste to znovu.');
-      } else {
-        setAuthError('Nepodařilo se přihlásit přes Google. Zkuste to prosím znovu.');
-      }
+      setAuthError(formatAuthError(err, false));
+      return null;
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleConnectGmail = async (): Promise<string | null> => {
+    setIsSigningIn(true);
+    setAuthError(null);
+    try {
+      const result = await connectGmailWithGoogle();
+      setAuthUser(result.user);
+      setHasGmailToken(Boolean(result.accessToken));
+      markOnboardingDone();
+      return result.accessToken;
+    } catch (err) {
+      setAuthError(formatAuthError(err, true));
       return null;
     } finally {
       setIsSigningIn(false);
@@ -1143,6 +1185,7 @@ export default function App() {
                 isSigningIn={isSigningIn}
                 authError={authError}
                 onSignIn={handleGoogleSignIn}
+                onConnectGmail={handleConnectGmail}
                 onSignOut={handleGoogleSignOut}
               />
             ) : currentEntry.url.startsWith(RAVEN_WEATHER_URL) ? (

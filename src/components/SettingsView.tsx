@@ -570,7 +570,7 @@ export function SettingsView({
                   <div className="flex items-start gap-2.5">
                     <Mail className="w-4 h-4 text-[#1A73E8] dark:text-[#8AB4F8] shrink-0 mt-0.5" />
                     <span>
-                      <strong>Gmail přímo v Ravenu:</strong> Po připojení účtu můžete číst svou doručenou poštu přímo na kartě Gmail (pouze ke čtení, s vaším svolením).
+                      <strong>Gmail přímo v Ravenu:</strong> Přístup ke čtení pošty se povoluje až volitelně v aplikaci Gmail, běžné přihlášení k účtu Raven ho nevyžaduje.
                     </span>
                   </div>
                 </div>
@@ -582,7 +582,7 @@ export function SettingsView({
                     className="h-9 px-4 rounded-lg bg-[#1A73E8] hover:bg-[#1765CC] text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
                   >
                     <Mail className="w-3.5 h-3.5" />
-                    {authUser && !hasGmailToken ? 'Otevřít Gmail a obnovit přístup' : 'Otevřít Gmail v Ravenu'}
+                    {authUser && !hasGmailToken ? 'Otevřít Gmail' : 'Otevřít Gmail v Ravenu'}
                   </button>
                   <a
                     href="https://mail.google.com"
