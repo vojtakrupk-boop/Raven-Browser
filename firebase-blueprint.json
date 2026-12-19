@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "BrowserProfile": {
+      "title": "BrowserProfile",
+      "description": "Synchronizované nastavení prohlížeče Raven, oblíbené zkratky, seznam ke čtení a statistiky soukromí uživatele.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID vlastníka profilu." },
+        "favorites": {
+          "type": "array",
+          "description": "Oblíbené zkratky na nové kartě (max 30 položek)."
+        },
+        "readingList": {
+          "type": "array",
+          "description": "Seznam článků ke čtení (max 100 položek)."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Nastavení prohlížeče (téma, vyhledávač, widgety, ochrana soukromí)."
+        },
+        "privacyStats": {
+          "type": "object",
+          "description": "Agregované statistiky blokování sledovačů."
+        },
+        "updatedAt": { "type": "number", "description": "Čas poslední úpravy v ms." },
+        "createdAt": { "type": "number", "description": "Čas vytvoření záznamu v ms." }
+      },
+      "required": ["ownerId", "favorites", "readingList", "settings", "updatedAt", "createdAt"]
+    },
+    "BookmarkDoc": {
+      "title": "BookmarkDoc",
+      "description": "Jedna synchronizovaná záložka prohlížeče.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "folder": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "url", "folder", "createdAt", "updatedAt"]
+    },
+    "HistoryDoc": {
+      "title": "HistoryDoc",
+      "description": "Jeden neanonymní záznam historie prohlížení (max 100 nejnovějších synchronizováno).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "visitedAt": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "url", "visitedAt", "createdAt"]
+    },
+    "CalendarEventDoc": {
+      "title": "CalendarEventDoc",
+      "description": "Synchronizovaná událost v Raven Kalendáři.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string", "description": "Datum ve formátu YYYY-MM-DD." },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "allDay": { "type": "boolean" },
+        "color": { "type": "string" },
+        "location": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "date", "color", "createdAt", "updatedAt"]
+    },
+    "DriveItemDoc": {
+      "title": "DriveItemDoc",
+      "description": "Metadata složky, souboru nebo textového dokumentu v Raven Disku.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "kind": { "type": "string", "enum": ["folder", "document", "file"] },
+        "parentId": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "number" },
+        "starred": { "type": "boolean" },
+        "trashed": { "type": "boolean" },
+        "textContent": { "type": "string" },
+        "hasBlob": { "type": "boolean" },
+        "cloudSynced": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "kind",
+        "mimeType",
+        "sizeBytes",
+        "starred",
+        "trashed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/state/browser": {
+      "schema": { "$ref": "#/entities/BrowserProfile" },
+      "description": "Hlavní synchronizovaný profil nastavení prohlížeče Raven."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkDoc" },
+      "description": "Uživatelské záložky prohlížeče."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/HistoryDoc" },
+      "description": "Synchronizovaná aktivita a historie prohlížení (pouze neanonymní karty)."
+    },
+    "/users/{userId}/calendar/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEventDoc" },
+      "description": "Události Raven Kalendáře."
+    },
+    "/users/{userId}/drive/{itemId}": {
+      "schema": { "$ref": "#/entities/DriveItemDoc" },
+      "description": "Složky, textové dokumenty a metadata souborů Raven Disku."
+    }
+  }
+}

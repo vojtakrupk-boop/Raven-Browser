@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptionalNullableId(data, field) {
+      return !(field in data) || data[field] == null || isValidId(data[field]);
+    }
+
+    // 3. Entity validators
+    function isValidBrowserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'favorites', 'readingList', 'settings', 'updatedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'favorites', 'readingList', 'settings', 'privacyStats', 'updatedAt', 'createdAt'])
+        && data.ownerId == userId
+        && data.favorites is list && data.favorites.size() <= 30
+        && data.readingList is list && data.readingList.size() <= 100
+        && data.settings is map && data.settings.size() <= 40
+        && (!('privacyStats' in data) || (data.privacyStats is map && data.privacyStats.size() <= 10))
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll(['ownerId', 'id', 'title', 'url', 'folder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'title', 'url', 'folder', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.id == bookmarkId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 2048
+        && data.folder is string && data.folder.size() >= 1 && data.folder.size() <= 120
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidHistory(data, userId, entryId) {
+      return data.keys().hasAll(['ownerId', 'id', 'title', 'url', 'visitedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'title', 'url', 'visitedAt', 'createdAt'])
+        && data.ownerId == userId
+        && data.id == entryId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 2048
+        && data.visitedAt is number && data.visitedAt >= 0
+        && data.createdAt is number && data.createdAt >= 0;
+    }
+
+    function isValidCalendarEvent(data, userId, eventId) {
+      return data.keys().hasAll(['ownerId', 'id', 'title', 'date', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'title', 'date', 'startTime', 'endTime',
+          'allDay', 'color', 'location', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.id == eventId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.color in ['indigo', 'emerald', 'rose', 'amber', 'sky', 'violet']
+        && isOptionalString(data, 'startTime', 10)
+        && isOptionalString(data, 'endTime', 10)
+        && isOptionalBool(data, 'allDay')
+        && isOptionalString(data, 'location', 300)
+        && isOptionalString(data, 'notes', 4000)
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidDriveItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'name', 'kind', 'mimeType', 'sizeBytes',
+          'starred', 'trashed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'name', 'kind', 'parentId', 'mimeType', 'sizeBytes',
+          'starred', 'trashed', 'textContent', 'hasBlob', 'cloudSynced', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.id == itemId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 255
+        && data.kind in ['folder', 'document', 'file']
+        && isOptionalNullableId(data, 'parentId')
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 150
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 5368709120
+        && data.starred is bool
+        && data.trashed is bool
+        && isOptionalString(data, 'textContent', 204800)
+        && isOptionalBool(data, 'hasBlob')
+        && isOptionalBool(data, 'cloudSynced')
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    // 4. User-scoped collections
+    match /users/{userId}/state/browser {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) && isValidBrowserProfile(incoming(), userId);
+      allow update: if isVerifiedOwner(userId)
+        && existing().ownerId == userId
+        && isValidBrowserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'favorites', 'readingList', 'settings', 'privacyStats', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && existing().ownerId == userId;
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(bookmarkId)
+        && isValidBookmark(incoming(), userId, bookmarkId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(bookmarkId)
+        && existing().ownerId == userId
+        && isValidBookmark(incoming(), userId, bookmarkId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'folder', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && existing().ownerId == userId;
+    }
+
+    match /users/{userId}/history/{entryId} {
+      allow get: if isOwner(userId) && isValidId(entryId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(entryId)
+        && isValidHistory(incoming(), userId, entryId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(entryId)
+        && existing().ownerId == userId
+        && isValidHistory(incoming(), userId, entryId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'visitedAt']);
+      allow delete: if isVerifiedOwner(userId) && existing().ownerId == userId;
+    }
+
+    match /users/{userId}/calendar/{eventId} {
+      allow get: if isOwner(userId) && isValidId(eventId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(eventId)
+        && isValidCalendarEvent(incoming(), userId, eventId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(eventId)
+        && existing().ownerId == userId
+        && isValidCalendarEvent(incoming(), userId, eventId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'startTime', 'endTime', 'allDay', 'color', 'location', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && existing().ownerId == userId;
+    }
+
+    match /users/{userId}/drive/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(itemId)
+        && isValidDriveItem(incoming(), userId, itemId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(itemId)
+        && existing().ownerId == userId
+        && isValidDriveItem(incoming(), userId, itemId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'kind', 'parentId', 'mimeType', 'sizeBytes',
+          'starred', 'trashed', 'textContent', 'hasBlob', 'cloudSynced', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && existing().ownerId == userId;
+    }
+  }
+}
