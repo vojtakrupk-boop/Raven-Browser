@@ -115,3 +115,61 @@ test('isAllowedNavigationUrl permits only HTTP and HTTPS schemes', () => {
   assert.equal(isAllowedNavigationUrl('chrome://settings'), false);
 });
 
+test('evaluateNetworkBlock blocks YouTube ad requests while preserving video streams and Google sign-in', () => {
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://www.youtube.com/api/stats/ads?ns=yt',
+      resourceType: 'xhr',
+      referrerUrl: 'https://www.youtube.com/watch?v=abc',
+    }),
+    { blocked: true, reason: 'ad' }
+  );
+
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://www.youtube.com/youtubei/v1/player/ad_break',
+      resourceType: 'xhr',
+      referrerUrl: 'https://www.youtube.com/watch?v=abc',
+    }),
+    { blocked: true, reason: 'ad' }
+  );
+
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://rr1---sn-example.googlevideo.com/videoplayback?expire=1&oad=123',
+      resourceType: 'media',
+      referrerUrl: 'https://www.youtube.com/watch?v=abc',
+    }),
+    { blocked: true, reason: 'ad' }
+  );
+
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/Create',
+      resourceType: 'xhr',
+      referrerUrl: 'https://www.youtube.com/',
+    }),
+    { blocked: true, reason: 'ad' }
+  );
+
+  // Regular YouTube video stream must stay allowed
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://rr1---sn-example.googlevideo.com/videoplayback?expire=1&itag=248&id=xyz',
+      resourceType: 'media',
+      referrerUrl: 'https://www.youtube.com/watch?v=abc',
+    }),
+    { blocked: false, reason: null }
+  );
+
+  // Google Sign-In must stay allowed
+  assert.deepEqual(
+    evaluateNetworkBlock({
+      requestUrl: 'https://accounts.google.com/v3/signin/identifier',
+      resourceType: 'subFrame',
+      referrerUrl: 'https://www.youtube.com/',
+    }),
+    { blocked: false, reason: null }
+  );
+});
+

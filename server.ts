@@ -236,6 +236,62 @@ async function startServer() {
     }
   });
 
+  // Official Czech National Bank daily exchange rates (cached 1h)
+  app.get('/api/fx', async (_req, res) => {
+    try {
+      const { fetchCnbFxRates } = await import('./server/fx/fxService.ts');
+      const data = await fetchCnbFxRates();
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      res.json(data);
+    } catch {
+      res.status(502).json({ error: 'Nepodařilo se načíst kurzy měn ČNB.' });
+    }
+  });
+
+  // Multilingual TTS audio proxy (strict language allowlist + short text cap)
+  const ALLOWED_TTS_LANGS = new Set([
+    'cs', 'en', 'de', 'sk', 'es', 'fr', 'pl', 'it', 'uk', 'pt',
+    'nl', 'sv', 'ja', 'ko', 'zh', 'ar', 'hr', 'hu', 'el', 'tr', 'ru', 'vi',
+  ]);
+  app.get('/api/tts', async (req, res) => {
+    const rawLang = typeof req.query.lang === 'string' ? req.query.lang.trim().toLowerCase().split('-')[0] : '';
+    const rawText = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+    if (!ALLOWED_TTS_LANGS.has(rawLang)) {
+      res.status(400).json({ error: 'Nepodporovaný jazyk pro čtení.' });
+      return;
+    }
+    if (!rawText || rawText.length > 260) {
+      res.status(400).json({ error: 'Text pro čtení musí mít 1–260 znaků.' });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const targetUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${encodeURIComponent(rawLang)}&q=${encodeURIComponent(rawText)}`;
+      const upstream = await fetch(targetUrl, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'audio/mpeg,audio/*;q=0.9,*/*;q=0.8',
+        },
+      });
+      if (!upstream.ok) {
+        res.status(502).json({ error: 'Hlasová služba momentálně neodpovídá.' });
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(buf);
+    } catch {
+      res.status(502).json({ error: 'Nepodařilo se načíst zvukovou stopu.' });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
   // Live autocomplete suggestions endpoint
   app.get('/api/suggest', async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';

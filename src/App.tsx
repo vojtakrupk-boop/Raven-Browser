@@ -9,6 +9,7 @@ import { RavenNewsApp } from './components/apps/RavenNewsApp';
 import { RavenTranslateApp } from './components/apps/RavenTranslateApp';
 import { RavenWeatherApp } from './components/apps/RavenWeatherApp';
 import { BrowserChrome } from './components/BrowserChrome';
+import { CommandPalette } from './components/CommandPalette';
 import { FirstRunOnboarding } from './components/FirstRunOnboarding';
 import { HomeView } from './components/HomeView';
 import { NativeWebViewport } from './components/NativeWebViewport';
@@ -140,6 +141,8 @@ export default function App() {
   const [findQuery, setFindQuery] = useState('');
   const [tabSearchOpen, setTabSearchOpen] = useState(false);
   const [tabSearchQuery, setTabSearchQuery] = useState('');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [commandPaletteTab, setCommandPaletteTab] = useState<'actions' | 'shortcuts'>('actions');
   const [authChecking, setAuthChecking] = useState(true);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [hasGmailToken, setHasGmailToken] = useState(false);
@@ -582,9 +585,15 @@ export default function App() {
         : `${currentEntry.title} | Raven`;
   }, [currentEntry.title, currentEntry.url]);
 
-  // Global keyboard shortcuts (Ctrl+T, Ctrl+Shift+N, Ctrl+Shift+T, Ctrl+F, Ctrl+Shift+A, Ctrl+/-/0, F11)
+  // Global keyboard shortcuts (Ctrl+K, F1, Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl+1..9, Ctrl+D, Ctrl+B, Ctrl+H, Ctrl+J, Ctrl+Shift+N/T/A/S/I, Ctrl+F, Ctrl+/-/0, F11)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        setCommandPaletteTab('shortcuts');
+        setCommandPaletteOpen(true);
+        return;
+      }
       if (e.key === 'F11') {
         e.preventDefault();
         if (!document.fullscreenElement) {
@@ -597,11 +606,17 @@ export default function App() {
       if (e.key === 'Escape') {
         setFindBarOpen(false);
         setTabSearchOpen(false);
+        setCommandPaletteOpen(false);
         return;
       }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
-      if (key === 't' && !e.shiftKey) {
+
+      if (key === 'k') {
+        e.preventDefault();
+        setCommandPaletteTab('actions');
+        setCommandPaletteOpen((v) => !v);
+      } else if (key === 't' && !e.shiftKey) {
         e.preventDefault();
         setState((prev) => openNewTabInState(prev, prev.settings.homeUrl || RAVEN_HOME_URL));
       } else if (key === 't' && e.shiftKey) {
@@ -612,9 +627,60 @@ export default function App() {
           setState((st) => openNewTabInState(st, last.url, { activate: true }));
           return rest;
         });
+      } else if (key === 'w' && !e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => {
+          const active = getActiveTab(prev);
+          const entry = getCurrentEntry(active);
+          if (!active.isAnonymous && entry.url !== RAVEN_HOME_URL) {
+            setClosedTabs((c) => [{ url: entry.url, title: entry.title }, ...c].slice(0, 15));
+          }
+          return closeTabInState(prev, active.id);
+        });
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        setState((prev) => {
+          if (prev.tabs.length <= 1) return prev;
+          const idx = prev.tabs.findIndex((t) => t.id === prev.activeTabId);
+          const nextIdx = e.shiftKey
+            ? (idx - 1 + prev.tabs.length) % prev.tabs.length
+            : (idx + 1) % prev.tabs.length;
+          return { ...prev, activeTabId: prev.tabs[nextIdx].id };
+        });
+      } else if (/^[1-9]$/.test(key) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        const num = Number(key);
+        setState((prev) => {
+          const target = num === 9 ? prev.tabs[prev.tabs.length - 1] : prev.tabs[num - 1];
+          return target ? { ...prev, activeTabId: target.id } : prev;
+        });
       } else if (key === 'n' && e.shiftKey) {
         e.preventDefault();
         setState((prev) => openNewTabInState(prev, RAVEN_HOME_URL, { isAnonymous: true }));
+      } else if (key === 'd' && !e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => {
+          const entry = getCurrentEntry(getActiveTab(prev));
+          return toggleBookmarkInState(prev, entry.url, entry.title);
+        });
+      } else if (key === 'b' && !e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, showBookmarksBar: !prev.settings.showBookmarksBar },
+        }));
+      } else if (key === 'h' && !e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => navigateTabInState(prev, prev.activeTabId, 'raven://settings?section=history', 'Historie'));
+      } else if (key === 'j' && !e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => navigateTabInState(prev, prev.activeTabId, 'raven://settings?section=downloads', 'Stahování'));
+      } else if (key === 's' && e.shiftKey) {
+        e.preventDefault();
+        setSidePanelOpen((v) => !v);
+      } else if (key === 'i' && e.shiftKey) {
+        e.preventDefault();
+        setState((prev) => navigateTabInState(prev, prev.activeTabId, RAVEN_AI_URL, 'Raven AI'));
       } else if (key === 'f') {
         e.preventDefault();
         setFindBarOpen(true);
@@ -1092,6 +1158,10 @@ export default function App() {
           onToggleFullscreen={handleToggleFullscreen}
           onToggleSidePanel={() => setSidePanelOpen((v) => !v)}
           onToggleTheme={() => handleUpdateSettings({ theme: isDarkTheme ? 'light' : 'dark' })}
+          onOpenCommandPalette={() => {
+            setCommandPaletteTab('actions');
+            setCommandPaletteOpen(true);
+          }}
           isDark={isDarkTheme}
         />
 
@@ -1298,6 +1368,29 @@ export default function App() {
           />
         </div>
       </div>
+
+      {/* Command Palette & Keyboard Shortcuts Cheat Sheet (Ctrl+K / F1) */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        initialTab={commandPaletteTab}
+        tabs={state.tabs}
+        bookmarks={state.bookmarks}
+        history={state.history}
+        isDark={isDarkTheme}
+        canReopenClosedTab={closedTabs.length > 0}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={handleNavigate}
+        onSelectTab={handleSelectTab}
+        onNewTab={(isAnon) => handleNewTab(Boolean(isAnon))}
+        onReopenClosedTab={handleReopenClosedTab}
+        onToggleTheme={() => handleUpdateSettings({ theme: isDarkTheme ? 'light' : 'dark' })}
+        onToggleSidePanel={() => setSidePanelOpen((v) => !v)}
+        onToggleBookmarksBar={() =>
+          handleUpdateSettings({ showBookmarksBar: !state.settings.showBookmarksBar })
+        }
+        onToggleFindBar={() => setFindBarOpen((v) => !v)}
+        onClearHistory={handleClearHistory}
+      />
 
       {/* Tab Search Overlay (Ctrl+Shift+A) */}
       {tabSearchOpen && (

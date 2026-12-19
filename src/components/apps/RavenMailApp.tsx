@@ -175,8 +175,8 @@ export function RavenMailApp({
             </li>
           </ul>
 
-          <p className="mt-4 rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-800 dark:text-amber-200">
-            Poznámka: Přímé čtení schránky přes Gmail API je v testovacím režimu Googlu dostupné jen pro schválené testovací účty. Pokud Google zobrazí chybu 403, použijte tlačítko „Otevřít web“.
+          <p className="mt-4 rounded-xl bg-amber-500/10 px-3.5 py-2 text-[12px] text-amber-800 dark:text-amber-200">
+            Přímé čtení Gmailu vyžaduje schválený účet; kdykoliv ale můžete kliknout na „Otevřít web“.
           </p>
 
           {(authError || loadError) && (

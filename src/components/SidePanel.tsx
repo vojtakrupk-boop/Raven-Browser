@@ -8,10 +8,12 @@ import {
   NotebookPen,
   Sparkles,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import { callRavenTranslate } from '../core/desktopBridge';
 import { evaluateSafeMath, formatCzechNumber } from '../core/instantAnswers';
+import { buildOnlineTtsUrl, selectBestVoiceForLanguage } from '../core/speechVoices';
 import type { Bookmark as BookmarkType, HistoryRecord, ReadingListItem } from '../core/types';
 import { formatDomain, RAVEN_AI_URL } from '../core/urlUtils';
 
@@ -64,6 +66,7 @@ export function SidePanel({
   });
   const [translateIn, setTranslateIn] = useState('');
   const [translateOut, setTranslateOut] = useState('');
+  const [translateTarget, setTranslateTarget] = useState('en');
   const [translating, setTranslating] = useState(false);
   const [calcExpr, setCalcExpr] = useState('');
 
@@ -86,13 +89,34 @@ export function SidePanel({
     if (!translateIn.trim() || translating) return;
     setTranslating(true);
     try {
-      const res = await callRavenTranslate(translateIn.trim(), 'auto', 'cs');
+      const res = await callRavenTranslate(translateIn.trim(), 'auto', translateTarget);
       setTranslateOut(res.translatedText);
     } catch {
       setTranslateOut('Překlad se nepodařilo načíst.');
     } finally {
       setTranslating(false);
     }
+  };
+
+  const speakTranslated = (text: string, lang: string) => {
+    if (!text.trim() || typeof window === 'undefined') return;
+    const playFallback = () => {
+      const audio = new Audio(buildOnlineTtsUrl(text, lang));
+      audio.play().catch(() => {});
+    };
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const chosen = selectBestVoiceForLanguage(window.speechSynthesis.getVoices(), lang);
+      if (chosen) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.voice = chosen;
+        utter.lang = chosen.lang;
+        utter.onerror = playFallback;
+        window.speechSynthesis.speak(utter);
+        return;
+      }
+    }
+    playFallback();
   };
 
   return (
@@ -254,10 +278,26 @@ export function SidePanel({
 
         {activeTab === 'translate' && (
           <form onSubmit={runTranslate} className="space-y-2.5">
+            <select
+              aria-label="Cílový jazyk překladu"
+              value={translateTarget}
+              onChange={(e) => setTranslateTarget(e.target.value)}
+              className="w-full h-8 px-2.5 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#DADCE0] dark:border-[#3C4043] text-xs"
+            >
+              <option value="cs">Do češtiny</option>
+              <option value="en">Do angličtiny</option>
+              <option value="de">Do němčiny</option>
+              <option value="es">Do španělštiny</option>
+              <option value="fr">Do francouzštiny</option>
+              <option value="ja">Do japonštiny</option>
+              <option value="sk">Do slovenštiny</option>
+              <option value="pl">Do polštiny</option>
+              <option value="it">Do italštiny</option>
+            </select>
             <textarea
               value={translateIn}
               onChange={(e) => setTranslateIn(e.target.value)}
-              placeholder="Vložte text k překladu do češtiny…"
+              placeholder="Vložte text k překladu…"
               rows={4}
               className="w-full p-2.5 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#DADCE0] dark:border-[#3C4043] text-xs resize-none focus:outline-none focus:border-[#1A73E8] dark:focus:border-[#8AB4F8]"
             />
@@ -269,8 +309,16 @@ export function SidePanel({
               {translating ? 'Překládám…' : 'Přeložit'}
             </button>
             {translateOut && (
-              <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#E8EAED] dark:border-[#3C4043] text-xs leading-relaxed">
-                {translateOut}
+              <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#E8EAED] dark:border-[#3C4043] text-xs leading-relaxed space-y-2">
+                <p>{translateOut}</p>
+                <button
+                  type="button"
+                  onClick={() => speakTranslated(translateOut, translateTarget)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1A73E8] dark:text-[#8AB4F8] hover:underline cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Přehrát hlasem
+                </button>
               </div>
             )}
           </form>

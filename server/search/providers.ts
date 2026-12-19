@@ -303,30 +303,38 @@ async function searchGoogleGrounded(
           ? 'Vyhledej nejlepší nabídky, recenze a srovnání cen v českých e-shopech k tomuto produktu nebo tématu.'
           : 'Vyhledej širokou sadu relevantních, kvalitních a aktuálních webových stránek k tématu a připrav jasný přehled.';
 
+  const czechDate = new Date().toLocaleDateString('cs-CZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Prague',
+  });
+
   const prompt = `${categoryDirective}
+Dnešní datum v Česku: ${czechDate}.
 Dotaz uživatele: "${query}"
 
-Jsi Raven AI — chytrý vyhledávací asistent prohlížeče Raven. Dej uživateli OKAMŽITOU, PRAKTICKOU a SKUTEČNĚ UŽITEČNOU odpověď (ne suchou slovníkovou definici slova!).
-- Pokud se dotaz ptá "jak...", dej konkrétní praktický postup nebo doporučení.
-- Pokud jde o produkt, službu nebo rozhodnutí, shrň nejdůležitější parametry a tipy na co si dát pozor.
-- Pokud jde o místo, osobu nebo téma, vypíchni nejzajímavější a nejpraktičtější věci, které uživateli skutečně pomohou.
-- Nikdy nezmiňuj Google ani Gemini.
+Piš jako zkušený český redaktor, který chce čtenáři rychle a lidsky poradit (ne jako strojový výtah z příručky).
+- První věta má hned odpovědět na to, co člověk potřebuje vědět — přirozeně, konkrétně, bez omáčky.
+- Vyhni se frázím typu „existuje mnoho možností“, „záleží na preferencích“, „klíčovým faktorem je“ a vyhni se šablonovitým odrážkám začínajícím na „Zvolte… / Sledujte… / Ověřte…“.
+- Nikdy nezmiňuj Google, Gemini ani jiné externí AI.
 
-Odpověz výhradně v češtině přesně podle této struktury (bez markdown nadpisů, bez hvězdiček a bez číslování):
-PODTITUL: <krátký výstižný podtitul tématu v 2 až 5 slovech>
-SHRNUTI: <přirozená, praktická a skutečně nápomocná odpověď ve 2 až 4 větách přímo k dotazu uživatele>
-FAKT: <štítek 1> | <konkrétní hodnota>
-FAKT: <štítek 2> | <konkrétní hodnota>
-FAKT: <štítek 3> | <konkrétní hodnota>
-FAKT: <štítek 4> | <konkrétní hodnota>
-BOD: <konkrétní praktický tip nebo klíčová informace 1>
-BOD: <konkrétní praktický tip nebo klíčová informace 2>
-BOD: <konkrétní praktický tip nebo klíčová informace 3>
-DOTAZ: <související užitečné podtéma 1>
-DOTAZ: <související užitečné podtéma 2>
-DOTAZ: <související užitečné podtéma 3>
-DOTAZ: <související užitečné podtéma 4>
-ZDROJ: <název nalezeného webu nebo článku> | <konkrétní popis obsahu v 1–2 větách>`;
+Odpověz výhradně v češtině přesně v této struktuře (bez markdownu, bez hvězdiček):
+PODTITUL: <krátký přirozený podtitul v 2 až 4 slovech>
+SHRNUTI: <2 až 4 plynulé lidské věty přímo k věci>
+FAKT: <krátký štítek 1> | <konkrétní údaj>
+FAKT: <krátký štítek 2> | <konkrétní údaj>
+FAKT: <krátký štítek 3> | <konkrétní údaj>
+FAKT: <krátký štítek 4> | <konkrétní údaj>
+BOD: <konkrétní užitečná informace 1 napsaná přirozenou větou>
+BOD: <konkrétní užitečná informace 2 napsaná přirozenou větou>
+BOD: <konkrétní užitečná informace 3 napsaná přirozenou větou>
+DOTAZ: <související dotaz 1>
+DOTAZ: <související dotaz 2>
+DOTAZ: <související dotaz 3>
+DOTAZ: <související dotaz 4>
+ZDROJ: <název webu> | <krátký popis obsahu v 1 větě>`;
 
   let response;
   try {
@@ -448,33 +456,39 @@ async function generateGeminiOverviewFromSources(
         ? 'SHRNUTI drž ultrakrátké (1 až 2 přímé věty s hlavní odpovědí) a maximum konkrétní hodnoty dej do 5 ostrých BODů.'
         : 'SHRNUTI napiš přesně a svižně ve 2 až 3 větách přímo k jádru otázky a přidej 4 konkrétní BODy.';
 
-  const prompt = `Jsi Raven AI — přesný vyhledávací přehled prohlížeče Raven (styl Google AI Overviews).
-Na základě svých znalostí a níže uvedených živých výsledků (${categoryLabel}) odpověz na dotaz „${query}“ v češtině.
+  const czechDate = new Date().toLocaleDateString('cs-CZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Prague',
+  });
 
-ZÁKAZ OBECNÝCH FRÁZÍ:
-- NIKDY nepiš vágní úvody typu „${query} je populární téma“, „existuje mnoho možností“, „záleží na vašich preferencích“ nebo suché slovníkové definice.
-- První věta MUSÍ dát přímou, konkrétní odpověď nebo doporučení (čísla, modely, ceny v Kč, přesné kroky, otevírací/běžné údaje, nebo konkrétní weby a rozdíly mezi nimi).
-- Když se uživatel ptá na výběr produktu (např. „nejlepší notebook do 20000“, „ergonomická židle“), uveď konkrétní parametry/třídy/značky, realistickou cenu a na co si dát pozor.
-- Když hledá službu/firmu/web, shrň konkrétní klíčové funkce, ceny/poplatky nebo přímé tipy.
-- Když se ptá „jak“, dej jasný číslovaný postup nebo recepturu v bodech.
-- Pokud živé zdroje obsahují konkrétní fakta nebo ceny, přímo je využij.
+  const prompt = `Připrav přirozené české shrnutí k vyhledávacímu dotazu „${query}“ s využitím níže uvedených živých výsledků (${categoryLabel}).
+Dnešní datum v Česku: ${czechDate}.
+
+Piš jako rozumný, stručný český redaktor — obyčejnou lidskou češtinou, ne jako robotický seznam z katalogu:
+- Hned první větou dej jasnou odpověď bez obecného úvodu („${query} je důležité…“, „existuje řada možností…“, „záleží na tom, co hledáte…“).
+- Nepoužívej umělé korporátní nadpisy ani pořád stejná rozkazovací slova („Zvolte…“, „Sledujte…“, „Ověřte…“). Piš pestře, přirozeně a věcně.
+- Kde to dává smysl, uveď reálná čísla, cenové rozpětí v Kč, typy/modely nebo jednoduché kroky.
+- Pokud se dotaz týká webu, služby nebo pojmu, rovnou řekni, k čemu slouží a na co si u toho dát pozor.
 - ${styleInstruction}
 - Nikdy nezmiňuj Google, Gemini, DeepMind ani Alphabet.
 
 Nalezené živé zdroje:
 ${contextLines || '(bez úryvků)'}
 
-Odpověz výhradně v češtině přesně v této struktuře (bez markdown nadpisů a bez hvězdiček):
-PODTITUL: <výstižný podtitul tématu ve 2 až 5 slovech>
-SHRNUTI: <přímá, konkrétní a praktická odpověď bez vaty>
-FAKT: <štítek 1> | <krátká konkrétní hodnota nebo číslo>
-FAKT: <štítek 2> | <krátká konkrétní hodnota nebo číslo>
-FAKT: <štítek 3> | <krátká konkrétní hodnota nebo číslo>
-FAKT: <štítek 4> | <krátká konkrétní hodnota nebo číslo>
-BOD: <konkrétní fakt, model, parametr nebo krok 1>
-BOD: <konkrétní fakt, model, parametr nebo krok 2>
-BOD: <konkrétní fakt, model, parametr nebo krok 3>
-BOD: <konkrétní fakt, model, parametr nebo krok 4>
+Odpověz výhradně v češtině přesně v této struktuře (bez markdownu a bez hvězdiček):
+PODTITUL: <krátký přirozený podtitul ve 2 až 4 slovech>
+SHRNUTI: <plynulá, lidská a konkrétní odpověď bez vaty>
+FAKT: <krátký štítek 1> | <konkrétní hodnota nebo číslo>
+FAKT: <krátký štítek 2> | <konkrétní hodnota nebo číslo>
+FAKT: <krátký štítek 3> | <konkrétní hodnota nebo číslo>
+FAKT: <krátký štítek 4> | <konkrétní hodnota nebo číslo>
+BOD: <konkrétní poznatek nebo tip 1 napsaný normální češtinou>
+BOD: <konkrétní poznatek nebo tip 2 napsaný normální češtinou>
+BOD: <konkrétní poznatek nebo tip 3 napsaný normální češtinou>
+BOD: <konkrétní poznatek nebo tip 4 napsaný normální češtinou>
 DOTAZ: <užitečný navazující dotaz 1>
 DOTAZ: <užitečný navazující dotaz 2>
 DOTAZ: <užitečný navazující dotaz 3>
@@ -549,7 +563,7 @@ export async function generateSearchAiOverview(
 ): Promise<SearchAiOverviewResponse> {
   const start = Date.now();
   const trimmed = query.trim();
-  const cacheKey = `ai:v2:${category}:${aiStyle}:${trimmed.toLowerCase()}`;
+  const cacheKey = `ai:v3:${category}:${aiStyle}:${trimmed.toLowerCase()}`;
   const hit = aiOverviewCache.get(cacheKey);
   if (hit && Date.now() < hit.expiresAt) {
     return {

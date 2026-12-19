@@ -74,6 +74,74 @@ export function buildCleanChromeUserAgent(rawUserAgent: string): string {
     .trim();
 }
 
+export function extractChromeVersion(rawUserAgentOrVersion: string): {
+  full: string;
+  major: string;
+} {
+  const uaMatch = rawUserAgentOrVersion.match(/Chrome\/(\d+(?:\.\d+){0,3})/i);
+  const rawMatch = !uaMatch ? rawUserAgentOrVersion.match(/^(\d+(?:\.\d+){0,3})$/) : null;
+  const full = uaMatch?.[1] || rawMatch?.[1] || '136.0.7103.93';
+  const major = full.split('.')[0] || '136';
+  return { full, major };
+}
+
+export function buildCleanChromeClientHints(
+  rawUserAgentOrVersion: string,
+  platform: NodeJS.Platform | string = process.platform
+): {
+  secChUa: string;
+  secChUaFullVersionList: string;
+  secChUaMobile: string;
+  secChUaPlatform: string;
+} {
+  const { full, major } = extractChromeVersion(rawUserAgentOrVersion);
+  const platformName =
+    platform === 'darwin'
+      ? 'macOS'
+      : platform === 'linux'
+        ? 'Linux'
+        : 'Windows';
+  return {
+    secChUa: `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not.A/Brand";v="99"`,
+    secChUaFullVersionList: `"Chromium";v="${full}", "Google Chrome";v="${full}", "Not.A/Brand";v="99.0.0.0"`,
+    secChUaMobile: '?0',
+    secChUaPlatform: `"${platformName}"`,
+  };
+}
+
+export function rewriteCleanBrowserHeaders(
+  headers: Record<string, string | string[] | undefined>,
+  cleanUserAgent: string,
+  chromeVersionHint?: string,
+  platform: NodeJS.Platform | string = process.platform
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  const hints = buildCleanChromeClientHints(chromeVersionHint || cleanUserAgent, platform);
+
+  for (const [key, value] of Object.entries(headers)) {
+    if (value === undefined) continue;
+    const lower = key.toLowerCase();
+    // Skip headers we explicitly normalize below
+    if (
+      lower === 'user-agent' ||
+      lower === 'sec-ch-ua' ||
+      lower === 'sec-ch-ua-full-version-list' ||
+      lower === 'sec-ch-ua-mobile' ||
+      lower === 'sec-ch-ua-platform'
+    ) {
+      continue;
+    }
+    next[key] = Array.isArray(value) ? value.join(', ') : value;
+  }
+
+  next['User-Agent'] = cleanUserAgent;
+  next['sec-ch-ua'] = hints.secChUa;
+  next['sec-ch-ua-full-version-list'] = hints.secChUaFullVersionList;
+  next['sec-ch-ua-mobile'] = hints.secChUaMobile;
+  next['sec-ch-ua-platform'] = hints.secChUaPlatform;
+  return next;
+}
+
 export function isGoogleSessionUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);

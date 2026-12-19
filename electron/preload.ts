@@ -55,8 +55,20 @@ export interface RavenDesktopBridge {
   removeExtension(id: string): Promise<{ ok: boolean }>;
   showDownloadInFolder(downloadId: string): Promise<boolean>;
   search(payload: { query: string; category: string; engine: string; page?: number }): Promise<unknown>;
+  searchAiOverview(payload: {
+    query: string;
+    category: string;
+    sources: Array<{ title: string; url: string; displayUrl?: string; snippet?: string; source?: string }>;
+    aiStyle?: 'concise' | 'detailed' | 'bullets';
+  }): Promise<unknown>;
+  fetchNews(payload: {
+    category: string;
+    limit?: number;
+    categories?: string[];
+    excludeSources?: string[];
+  }): Promise<unknown>;
   suggest(query: string): Promise<Array<{ text: string; source: 'live' | 'wikipedia' }>>;
-  chatAi(messages: Array<{ role: 'user' | 'assistant'; text: string }>): Promise<{ reply: string }>;
+  chatAi(messages: Array<{ role: 'user' | 'assistant'; text: string }>, mode?: 'fast' | 'smart'): Promise<{ reply: string }>;
   translate(payload: {
     text: string;
     sourceLang: string;
@@ -131,8 +143,10 @@ const api: RavenDesktopBridge = {
   removeExtension: (id) => ipcRenderer.invoke('raven:extensions:remove', id),
   showDownloadInFolder: (downloadId) => ipcRenderer.invoke('raven:download:show-in-folder', downloadId),
   search: (payload) => ipcRenderer.invoke('raven:search:execute', payload),
+  searchAiOverview: (payload) => ipcRenderer.invoke('raven:search:ai-overview', payload),
+  fetchNews: (payload) => ipcRenderer.invoke('raven:news:fetch', payload),
   suggest: (query) => ipcRenderer.invoke('raven:search:suggest', query),
-  chatAi: (messages) => ipcRenderer.invoke('raven:ai:chat', messages),
+  chatAi: (messages, mode) => ipcRenderer.invoke('raven:ai:chat', messages, mode),
   translate: (payload) => ipcRenderer.invoke('raven:ai:translate', payload),
   loadPersistedState: () => ipcRenderer.invoke('raven:storage:load'),
   savePersistedState: (state) => ipcRenderer.invoke('raven:storage:save', state),

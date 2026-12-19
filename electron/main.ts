@@ -11,17 +11,31 @@ import path from 'node:path';
 import {
   executeRavenSearch,
   fetchLiveSuggestions,
+  generateSearchAiOverview,
   getConfiguredProviders,
 } from '../server/search/providers.ts';
 import {
   chatWithRavenAi,
   translateWithRaven,
+  type RavenAiMode,
   type RavenChatMessage,
 } from '../server/ai/ravenAi.ts';
+import { fetchNeutralNews, type NeutralNewsCategory } from '../server/news/newsService.ts';
 import type { SearchCategory } from '../server/search/types.ts';
 import { buildCleanChromeUserAgent, shouldAllowAuthPopup } from './sessionPolicy.ts';
 import { ChromiumTabManager, type DesktopPrivacyConfig, type ViewportBounds } from './tabManager.ts';
 import { isAllowedNavigationUrl } from './trackerBlocker.ts';
+
+const VALID_NEWS_CATEGORIES = new Set<NeutralNewsCategory>([
+  'all',
+  'svet',
+  'veda',
+  'doprava',
+  'sport',
+  'kultura',
+  'priroda',
+  'cestovani',
+]);
 
 const VALID_CATEGORIES = new Set<SearchCategory>([
   'all',
@@ -92,7 +106,7 @@ function createMainWindow() {
           width: 520,
           height: 680,
           autoHideMenuBar: true,
-          title: 'Přihlášení přes Google — Raven',
+          title: 'Přihlášení — Raven',
           webPreferences: {
             partition: 'persist:raven-main',
             nodeIntegration: false,
@@ -255,15 +269,64 @@ function registerIpcHandlers() {
     }
   );
 
+  ipcMain.handle(
+    'raven:search:ai-overview',
+    async (
+      _e,
+      payload: {
+        query: string;
+        category: string;
+        sources: Array<{ title: string; url: string; displayUrl?: string; snippet?: string; source?: string }>;
+        aiStyle?: 'concise' | 'detailed' | 'bullets';
+      }
+    ) => {
+      const q = typeof payload?.query === 'string' ? payload.query.trim() : '';
+      if (!q || q.length > 300) {
+        throw new Error('Chybí platný dotaz.');
+      }
+      const category: SearchCategory = VALID_CATEGORIES.has(payload.category as SearchCategory)
+        ? (payload.category as SearchCategory)
+        : 'all';
+      const sources = Array.isArray(payload.sources) ? payload.sources : [];
+      const aiStyle =
+        payload.aiStyle === 'detailed' || payload.aiStyle === 'bullets' ? payload.aiStyle : 'concise';
+      return generateSearchAiOverview(q, category, sources, aiStyle);
+    }
+  );
+
+  ipcMain.handle(
+    'raven:news:fetch',
+    async (
+      _e,
+      payload: {
+        category?: string;
+        limit?: number;
+        categories?: string[];
+        excludeSources?: string[];
+      }
+    ) => {
+      const rawCat = typeof payload?.category === 'string' ? payload.category : 'all';
+      const category: NeutralNewsCategory = VALID_NEWS_CATEGORIES.has(rawCat as NeutralNewsCategory)
+        ? (rawCat as NeutralNewsCategory)
+        : 'all';
+      const limit = typeof payload?.limit === 'number' && Number.isFinite(payload.limit) ? payload.limit : 36;
+      return fetchNeutralNews(category, limit, {
+        allowedCategories: Array.isArray(payload?.categories) ? payload.categories : undefined,
+        excludeSources: Array.isArray(payload?.excludeSources) ? payload.excludeSources : undefined,
+      });
+    }
+  );
+
   ipcMain.handle('raven:search:suggest', async (_e, query: string) => {
     const q = typeof query === 'string' ? query.trim() : '';
     if (q.length < 2 || q.length > 150) return [];
     return fetchLiveSuggestions(q);
   });
 
-  ipcMain.handle('raven:ai:chat', async (_e, messages: RavenChatMessage[]) => {
+  ipcMain.handle('raven:ai:chat', async (_e, messages: RavenChatMessage[], mode?: RavenAiMode) => {
     const list = Array.isArray(messages) ? messages : [];
-    return chatWithRavenAi(list);
+    const safeMode: RavenAiMode = mode === 'smart' ? 'smart' : 'fast';
+    return chatWithRavenAi(list, safeMode);
   });
 
   ipcMain.handle(
@@ -298,6 +361,9 @@ function registerIpcHandlers() {
   });
 }
 
+// Make Chromium appear like standard Chrome (prevents Google "browser may not be secure" login blocks)
+app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
+
 // Single-instance lock for Windows desktop app + Default Browser URL handoff
 pendingLaunchUrl = extractUrlFromArgv(process.argv);
 
@@ -305,6 +371,10 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
+  app.on('web-contents-created', (_event, contents) => {
+    contents.setUserAgent(buildCleanChromeUserAgent(app.userAgentFallback || ''));
+  });
+
   app.on('second-instance', (_event, commandLine) => {
     const incomingUrl = extractUrlFromArgv(commandLine);
     if (mainWindow) {

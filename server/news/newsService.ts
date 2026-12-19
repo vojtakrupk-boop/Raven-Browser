@@ -37,8 +37,9 @@ interface FeedSource {
   defaultCategory: Exclude<NeutralNewsCategory, 'all'>;
 }
 
-// Major Czech news outlets — real public RSS feeds
+// Major Czech & science news outlets — verified live public RSS feeds
 const CZECH_NEWS_FEEDS: FeedSource[] = [
+  // General & Czech outlets
   { name: 'iDNES.cz', url: 'https://servis.idnes.cz/rss.aspx?c=zpravodaj', defaultCategory: 'svet' },
   { name: 'iDNES.cz', url: 'https://servis.idnes.cz/rss.aspx?c=technet', defaultCategory: 'veda' },
   { name: 'iDNES.cz', url: 'https://servis.idnes.cz/rss.aspx?c=sport', defaultCategory: 'sport' },
@@ -47,10 +48,39 @@ const CZECH_NEWS_FEEDS: FeedSource[] = [
   { name: 'Novinky.cz', url: 'https://www.novinky.cz/rss', defaultCategory: 'svet' },
   { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/tema/hlavni-zpravy-84313', defaultCategory: 'svet' },
   { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/tema/veda-84317', defaultCategory: 'veda' },
+  { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/tema/ekonomika-9283', defaultCategory: 'svet' },
+  { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/tema/sport-9285', defaultCategory: 'sport' },
+  { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz/rss/tema/kultura-9286', defaultCategory: 'kultura' },
   { name: 'Seznam Zprávy', url: 'https://www.seznamzpravy.cz/rss', defaultCategory: 'svet' },
   { name: 'Aktuálně.cz', url: 'https://zpravy.aktualne.cz/rss/', defaultCategory: 'svet' },
   { name: 'iROZHLAS', url: 'https://www.irozhlas.cz/rss/irozhlas', defaultCategory: 'svet' },
+  { name: 'Deník.cz', url: 'https://www.denik.cz/rss/zpravy.html', defaultCategory: 'svet' },
+  { name: 'České noviny', url: 'https://www.ceskenoviny.cz/sluzby/rss/zpravy.php', defaultCategory: 'svet' },
+  { name: 'České noviny', url: 'https://www.ceskenoviny.cz/sluzby/rss/sport.php', defaultCategory: 'sport' },
+  { name: 'České noviny', url: 'https://www.ceskenoviny.cz/sluzby/rss/kultura.php', defaultCategory: 'kultura' },
+  { name: 'České noviny', url: 'https://www.ceskenoviny.cz/sluzby/rss/magazin.php', defaultCategory: 'cestovani' },
+  { name: 'Reflex.cz', url: 'https://www.reflex.cz/rss', defaultCategory: 'kultura' },
+  { name: 'E15.cz', url: 'https://www.e15.cz/rss', defaultCategory: 'svet' },
+  { name: 'Forbes Česko', url: 'https://www.forbes.cz/feed/', defaultCategory: 'svet' },
+  { name: 'CzechCrunch', url: 'https://cc.cz/feed/', defaultCategory: 'veda' },
+  // Tech, Science & Mobility
+  { name: 'Živě.cz', url: 'https://www.zive.cz/rss/sc-47/', defaultCategory: 'veda' },
+  { name: 'Lupa.cz', url: 'https://www.lupa.cz/rss/clanky/', defaultCategory: 'veda' },
+  { name: 'Root.cz', url: 'https://www.root.cz/rss/clanky/', defaultCategory: 'veda' },
+  { name: 'Cnews.cz', url: 'https://www.cnews.cz/feed/', defaultCategory: 'veda' },
+  { name: 'Svět Androida', url: 'https://www.svetandroida.cz/feed/', defaultCategory: 'veda' },
+  { name: 'Auto.cz', url: 'https://www.auto.cz/rss/', defaultCategory: 'doprava' },
+  { name: 'fDrive.cz', url: 'https://fdrive.cz/rss/', defaultCategory: 'doprava' },
+  // Sport
+  { name: 'Sport.cz', url: 'https://www.sport.cz/rss/', defaultCategory: 'sport' },
+  // World Science
+  { name: 'BBC Věda', url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', defaultCategory: 'priroda' },
+  { name: 'NASA', url: 'https://www.nasa.gov/rss/dyn/breaking_news.rss', defaultCategory: 'veda' },
 ];
+
+export const ALL_NEWS_SOURCE_NAMES: string[] = Array.from(
+  new Set(CZECH_NEWS_FEEDS.map((f) => f.name))
+);
 
 // Strict neutrality blocklist: excludes politics, elections, partisan disputes, war, and geopolitical conflicts
 const NON_NEUTRAL_PATTERNS: RegExp[] = [
@@ -383,7 +413,7 @@ const NEWS_CACHE_TTL_MS = 8 * 60 * 1000;
 
 async function fetchSingleFeed(source: FeedSource): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5500);
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const res = await fetch(source.url, {
       signal: controller.signal,
@@ -406,11 +436,11 @@ export interface FetchNewsOptions {
 
 export async function fetchNeutralNews(
   category: NeutralNewsCategory = 'all',
-  limit = 40,
+  limit = 60,
   options: FetchNewsOptions = {}
 ): Promise<NeutralNewsResponse> {
   const now = Date.now();
-  const safeLimit = Math.max(1, Math.min(80, Math.floor(limit)));
+  const safeLimit = Math.max(1, Math.min(150, Math.floor(limit)));
 
   if (!newsCache || now > newsCache.expiresAt) {
     const settled = await Promise.allSettled(
@@ -443,23 +473,46 @@ export async function fetchNeutralNews(
       }
     }
 
-    // Sort newest first, then enrich articles missing RSS thumbnails (e.g. ČT24) with og:image
+    // Sort newest first, then enrich articles missing RSS thumbnails with og:image
     allItems.sort((a, b) => b.publishedTimestamp - a.publishedTimestamp);
-    await enrichMissingThumbnails(allItems, 18);
+    await enrichMissingThumbnails(allItems, 24);
 
-    // Ensure top stories with verified thumbnails float cleanly while preserving freshness
-    allItems.sort((a, b) => {
+    // Interleave slightly by source within recent 24h so one prolific feed doesn't drown out smaller sources
+    const withThumbs: NeutralNewsItem[] = [];
+    const buckets = new Map<string, NeutralNewsItem[]>();
+    for (const item of allItems) {
+      const list = buckets.get(item.source) || [];
+      list.push(item);
+      buckets.set(item.source, list);
+    }
+    const bucketLists = Array.from(buckets.values());
+    let round = 0;
+    while (withThumbs.length < allItems.length) {
+      let added = false;
+      for (const list of bucketLists) {
+        if (round < list.length) {
+          withThumbs.push(list[round]);
+          added = true;
+        }
+      }
+      if (!added) break;
+      round++;
+    }
+
+    // Keep fresh articles with thumbnails near the top while preserving strong source diversity
+    withThumbs.sort((a, b) => {
+      const bucketDiff = Math.floor((now - a.publishedTimestamp) / (8 * 3600 * 1000)) -
+        Math.floor((now - b.publishedTimestamp) / (8 * 3600 * 1000));
+      if (bucketDiff !== 0) return bucketDiff;
       const hasA = a.thumbnailUrl ? 1 : 0;
       const hasB = b.thumbnailUrl ? 1 : 0;
-      if (hasA !== hasB && Math.abs(a.publishedTimestamp - b.publishedTimestamp) < 12 * 3600 * 1000) {
-        return hasB - hasA;
-      }
-      return b.publishedTimestamp - a.publishedTimestamp;
+      if (hasA !== hasB) return hasB - hasA;
+      return 0;
     });
 
     newsCache = {
       expiresAt: now + NEWS_CACHE_TTL_MS,
-      items: allItems,
+      items: withThumbs,
       sources: Array.from(sourceSet),
       filteredOutCount: totalFiltered,
       updatedAt: now,

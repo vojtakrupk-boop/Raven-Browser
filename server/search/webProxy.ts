@@ -139,7 +139,7 @@ const PROXY_AD_COSMETIC_CSS = `
 
 export function stripAdsFromHtml(rawHtml: string): string {
   const adSrcPattern =
-    /(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.|imedia\.cz|sklik\.cz|c\.seznam\.cz|ssp\.seznam\.cz|bbmedia\.cz|r2b2\.cz|adform\.net|criteo\.(?:com|net)|taboola\.com|outbrain\.com|mgid\.com|popads\.net|gemius\.pl|connect\.facebook\.net|google-analytics\.com|googletagmanager\.com|hotjar\.com|clarity\.ms)/i;
+    /(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.|jnn-pa\.googleapis\.com|fundingchoicesmessages\.google\.com|ads\.youtube\.com|imedia\.cz|im\.cz|sklik\.cz|c\.seznam\.cz|ad\.seznam\.cz|ads\.seznam\.cz|ssp\.seznam\.cz|ad\.alza\.cz|ads\.alza\.cz|bbmedia\.cz|r2b2\.cz|adform\.net|criteo\.(?:com|net)|taboola\.com|outbrain\.com|mgid\.com|popads\.net|gemius\.pl|connect\.facebook\.net|google-analytics\.com|googletagmanager\.com|hotjar\.com|clarity\.ms)/i;
 
   return rawHtml
     .replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>/gi, (match, src) =>

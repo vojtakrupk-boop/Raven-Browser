@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Check,
   CloudSun,
+  Command,
   Compass,
   Copy,
   Download,
@@ -139,6 +140,7 @@ interface BrowserChromeProps {
   onToggleFullscreen?: () => void;
   onToggleSidePanel?: () => void;
   onToggleTheme?: () => void;
+  onOpenCommandPalette?: () => void;
   isDark?: boolean;
 }
 
@@ -229,6 +231,7 @@ export function BrowserChrome({
   onToggleFullscreen,
   onToggleSidePanel,
   onToggleTheme,
+  onOpenCommandPalette,
   isDark = false,
 }: BrowserChromeProps) {
   const currentEntry = getCurrentEntry(activeTab);
@@ -830,6 +833,19 @@ export function BrowserChrome({
             className="hidden sm:block w-px h-4 bg-[#DADCE0] dark:bg-[#3C4043] mx-1"
           />
 
+          {/* Command Palette & Keyboard Shortcuts (Ctrl+K / F1) */}
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Příkazový panel a klávesové zkratky"
+              title="Příkazový panel a zkratky (Ctrl+K)"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#3C4043] dark:text-[#BDC1C6] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition-colors cursor-pointer"
+            >
+              <Command className="w-[15px] h-[15px]" />
+            </button>
+          )}
+
           {/* Google-style 9-Dot Apps Launcher */}
           <button
             type="button"
@@ -895,7 +911,6 @@ export function BrowserChrome({
               <div className="p-2 bg-white dark:bg-[#202124] rounded-xl grid grid-cols-3 gap-1">
                 {([
                   { label: 'Vyhledávání', url: RAVEN_HOME_URL, iconId: 'search' },
-                  { label: 'Gmail', url: RAVEN_MAIL_URL, iconId: 'mail' },
                   { label: 'Zprávy', url: RAVEN_NEWS_URL, iconId: 'news' },
                   { label: 'Raven AI', url: RAVEN_AI_URL, iconId: 'ai' },
                   { label: 'Počasí', url: RAVEN_WEATHER_URL, iconId: 'weather' },
@@ -906,6 +921,7 @@ export function BrowserChrome({
                   { label: 'Historie', url: RAVEN_HISTORY_URL, iconId: 'history' },
                   { label: 'Stahování', url: RAVEN_DOWNLOADS_URL, iconId: 'downloads' },
                   { label: 'Rozšíření', url: 'raven://settings?section=extensions', iconId: 'extensions' },
+                  { label: 'Pošta', url: RAVEN_MAIL_URL, iconId: 'mail' },
                   { label: 'Nastavení', url: RAVEN_SETTINGS_URL, iconId: 'settings' },
                 ] as Array<{ label: string; url: string; iconId: RavenAppIconId }>).map((app) => (
                   <button
@@ -1204,30 +1220,27 @@ export function BrowserChrome({
                 Aplikace Raven
               </div>
               <div className="grid grid-cols-2 gap-1 px-1 pb-1">
-                {[
-                  { url: RAVEN_MAIL_URL, label: 'Gmail', icon: Mail, color: 'text-red-500' },
-                  { url: RAVEN_WEATHER_URL, label: 'Počasí', icon: CloudSun, color: 'text-amber-500' },
-                  { url: RAVEN_AI_URL, label: 'Raven AI', icon: Sparkles, color: 'text-[#1A73E8] dark:text-[#8AB4F8]' },
-                  { url: RAVEN_CALENDAR_URL, label: 'Kalendář', icon: CalendarDays, color: 'text-rose-500' },
-                  { url: RAVEN_DRIVE_URL, label: 'Disk', icon: HardDrive, color: 'text-emerald-600' },
-                  { url: RAVEN_TRANSLATE_URL, label: 'Překladač', icon: Languages, color: 'text-sky-500' },
-                ].map((appItem) => {
-                  const AppIcon = appItem.icon;
-                  return (
-                    <button
-                      key={appItem.url}
-                      type="button"
-                      onClick={() => {
-                        setPopover('none');
-                        onNavigate(appItem.url);
-                      }}
-                      className="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <AppIcon className={`w-3.5 h-3.5 shrink-0 ${appItem.color}`} />
-                      <span className="truncate">{appItem.label}</span>
-                    </button>
-                  );
-                })}
+                {([
+                  { url: RAVEN_NEWS_URL, label: 'Zprávy', iconId: 'news' },
+                  { url: RAVEN_AI_URL, label: 'Raven AI', iconId: 'ai' },
+                  { url: RAVEN_WEATHER_URL, label: 'Počasí', iconId: 'weather' },
+                  { url: RAVEN_CALENDAR_URL, label: 'Kalendář', iconId: 'calendar' },
+                  { url: RAVEN_DRIVE_URL, label: 'Disk', iconId: 'drive' },
+                  { url: RAVEN_TRANSLATE_URL, label: 'Překladač', iconId: 'translate' },
+                ] as Array<{ url: string; label: string; iconId: RavenAppIconId }>).map((appItem) => (
+                  <button
+                    key={appItem.url}
+                    type="button"
+                    onClick={() => {
+                      setPopover('none');
+                      onNavigate(appItem.url, appItem.label);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-2 text-left cursor-pointer"
+                  >
+                    <RavenAppIcon id={appItem.iconId} className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{appItem.label}</span>
+                  </button>
+                ))}
               </div>
               <div className="my-1.5 border-t border-slate-100 dark:border-white/10" />
               {onToggleTheme && (
@@ -1289,7 +1302,7 @@ export function BrowserChrome({
                 <div>
                   <h3 className="text-sm font-semibold">Štít soukromí</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {desktop ? 'Nativní ochrana Chromium' : 'Aktivní ochrana v relaci'}
+                    {desktop ? 'Aktivní ochrana' : 'Ochrana relace'}
                   </p>
                 </div>
                 <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">

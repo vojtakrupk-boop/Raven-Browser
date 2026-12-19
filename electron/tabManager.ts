@@ -4,13 +4,17 @@ import path from 'node:path';
 import { ExtensionManager } from './extensionManager.ts';
 import {
   buildCleanChromeUserAgent,
+  rewriteCleanBrowserHeaders,
   shouldAllowAuthPopup,
 } from './sessionPolicy.ts';
 import {
   COSMETIC_AD_CSS,
+  YOUTUBE_AD_CSS,
+  YOUTUBE_AD_SKIP_SCRIPT,
   evaluateNetworkBlock,
   isAllowedNavigationUrl,
   isHostAllowlisted,
+  isYouTubeUrl,
   type AdBlockMode,
 } from './trackerBlocker.ts';
 
@@ -76,6 +80,7 @@ export class ChromiumTabManager {
     this.cleanUserAgent = buildCleanChromeUserAgent(app.userAgentFallback || '');
     app.userAgentFallback = this.cleanUserAgent;
     const mainSession = session.fromPartition('persist:raven-main');
+    this.configureSession(session.defaultSession, false);
     this.configureSession(mainSession, false);
     this.configureSession(session.fromPartition('raven-anonymous'), true);
     this.extensionManager = new ExtensionManager(app.getPath('userData'), mainSession);
@@ -115,8 +120,17 @@ export class ChromiumTabManager {
     if (this.configuredSessions.has(ses)) return;
     this.configuredSessions.add(ses);
 
-    // Use a clean Chromium User-Agent so Google, Seznam, Alza and SSO portals accept sign-in natively
+    // Use a clean Chromium User-Agent + Sec-CH-UA "Google Chrome" hints so Google, Seznam, Alza and SSO portals accept sign-in natively
     ses.setUserAgent(this.cleanUserAgent);
+    ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+      const requestHeaders = rewriteCleanBrowserHeaders(
+        details.requestHeaders,
+        this.cleanUserAgent,
+        process.versions.chrome,
+        process.platform
+      );
+      callback({ requestHeaders });
+    });
 
     // Persist cookies for ALL authenticated sites (Seznam Email, Alza, Google, GitHub, etc.)
     if (!isAnonymous) {
@@ -254,17 +268,23 @@ export class ChromiumTabManager {
       return { action: 'deny' };
     });
 
-    // Inject cosmetic ad-hiding stylesheet on every loaded page when AdBlock is enabled
-    wc.on('dom-ready', () => {
+    // Inject cosmetic ad-hiding stylesheet + YouTube ad-pruning/auto-skip scriptlet when AdBlock is enabled
+    const applyAdBlockInjections = () => {
       const currentUrl = wc.getURL();
       const shouldHideAds =
         this.privacy.blockAds !== false &&
         (this.privacy.adBlockMode || 'standard') !== 'off' &&
         !isHostAllowlisted(currentUrl, this.privacy.adBlockAllowlist);
-      if (shouldHideAds) {
-        wc.insertCSS(COSMETIC_AD_CSS).catch(() => {});
+      if (!shouldHideAds) return;
+      wc.insertCSS(COSMETIC_AD_CSS).catch(() => {});
+      if (isYouTubeUrl(currentUrl)) {
+        wc.insertCSS(YOUTUBE_AD_CSS).catch(() => {});
+        wc.executeJavaScript(YOUTUBE_AD_SKIP_SCRIPT, true).catch(() => {});
       }
-    });
+    };
+
+    wc.on('dom-ready', applyAdBlockInjections);
+    wc.on('did-navigate-in-page', applyAdBlockInjections);
 
     const emitNavState = (url: string) => {
       if (!isAnonymous) {

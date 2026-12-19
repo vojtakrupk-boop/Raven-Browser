@@ -77,8 +77,20 @@ export interface RavenDesktopAPI {
     engine: string;
     page?: number;
   }): Promise<SearchResponse>;
+  searchAiOverview?: (payload: {
+    query: string;
+    category: string;
+    sources: Array<{ title: string; url: string; displayUrl?: string; snippet?: string; source?: string }>;
+    aiStyle?: 'concise' | 'detailed' | 'bullets';
+  }) => Promise<SearchAiOverviewClientResponse>;
+  fetchNews?: (payload: {
+    category: string;
+    limit?: number;
+    categories?: string[];
+    excludeSources?: string[];
+  }) => Promise<NeutralNewsResponse>;
   suggest(query: string): Promise<Array<{ text: string; source: 'live' | 'wikipedia' }>>;
-  chatAi?: (messages: RavenChatMessagePayload[]) => Promise<{ reply: string }>;
+  chatAi?: (messages: RavenChatMessagePayload[], mode?: RavenAiChatMode) => Promise<{ reply: string }>;
   translate?: (payload: {
     text: string;
     sourceLang: string;
@@ -123,7 +135,7 @@ declare global {
 }
 
 const DEFAULT_CLOUD_API_BASE =
-  'https://ais-pre-amenigx4nfirgwptbkc6mo-204048031725.europe-west2.run.app';
+  'https://ais-pre-c3mo25cdoawjj5xjdymkaq-773927237094.europe-west2.run.app';
 
 export function getDesktopBridge(): RavenDesktopAPI | null {
   if (typeof window === 'undefined') return null;
@@ -624,9 +636,13 @@ export async function runLiveSearch(
 
   const desktop = getDesktopBridge();
   if (desktop) {
-    const res = await desktop.search({ query, category, engine, page });
-    clientSearchCache.set(cacheKey, { expiresAt: Date.now() + CLIENT_SEARCH_CACHE_TTL_MS, data: res });
-    return res;
+    try {
+      const res = await desktop.search({ query, category, engine, page });
+      clientSearchCache.set(cacheKey, { expiresAt: Date.now() + CLIENT_SEARCH_CACHE_TTL_MS, data: res });
+      return res;
+    } catch {
+      // Fall through to cloud API or direct CORS search
+    }
   }
 
   const apiBase = getRavenApiBase();
@@ -678,6 +694,31 @@ export async function fetchSearchAiOverviewClient(
   signal?: AbortSignal,
   aiStyle: 'concise' | 'detailed' | 'bullets' = 'concise'
 ): Promise<SearchAiOverviewClientResponse | null> {
+  const compactSources = sources.slice(0, 10).map((s) => ({
+    title: s.title,
+    url: s.url,
+    displayUrl: s.displayUrl,
+    snippet: s.snippet,
+    source: s.source,
+  }));
+
+  const desktop = getDesktopBridge();
+  if (desktop?.searchAiOverview) {
+    try {
+      const ipcOverview = await desktop.searchAiOverview({
+        query,
+        category,
+        aiStyle,
+        sources: compactSources,
+      });
+      if (ipcOverview?.summary) {
+        return ipcOverview;
+      }
+    } catch {
+      // Fall through to Raven cloud API
+    }
+  }
+
   const apiBase = getRavenApiBase();
   try {
     const res = await fetch(`${apiBase}/api/search/ai-overview`, {
@@ -687,13 +728,7 @@ export async function fetchSearchAiOverviewClient(
         query,
         category,
         aiStyle,
-        sources: sources.slice(0, 10).map((s) => ({
-          title: s.title,
-          url: s.url,
-          displayUrl: s.displayUrl,
-          snippet: s.snippet,
-          source: s.source,
-        })),
+        sources: compactSources,
       }),
       signal,
     });
@@ -756,7 +791,11 @@ export async function callRavenAiChat(
 ): Promise<{ reply: string }> {
   const desktop = getDesktopBridge();
   if (desktop?.chatAi) {
-    return desktop.chatAi(messages);
+    try {
+      return await desktop.chatAi(messages, mode);
+    } catch {
+      // Fall through to Raven cloud API when local desktop binary lacks server API key
+    }
   }
 
   const apiBase = getRavenApiBase();
@@ -785,7 +824,7 @@ export async function callRavenAiChat(
         };
       }
       throw new Error(
-        'Raven AI vyžaduje aktivní připojení k Raven serveru. Otevřete Raven přes webovou aplikaci nebo publikujte aplikaci pro plnou online synchronizaci.'
+        'Raven AI se nepodařilo spojit se serverem. Zkontrolujte připojení k internetu a zkuste to znovu.'
       );
     }
     throw err instanceof Error ? err : new Error('Raven AI momentálně neodpovídá.');
@@ -800,9 +839,13 @@ export async function streamRavenAiChat(
 ): Promise<string> {
   const desktop = getDesktopBridge();
   if (desktop?.chatAi) {
-    const data = await desktop.chatAi(messages);
-    onDelta(data.reply);
-    return data.reply;
+    try {
+      const data = await desktop.chatAi(messages, mode);
+      onDelta(data.reply);
+      return data.reply;
+    } catch {
+      // Fall through to cloud streaming API
+    }
   }
 
   const apiBase = getRavenApiBase();
@@ -876,7 +919,11 @@ export async function callRavenTranslate(
 ): Promise<RavenTranslationPayload> {
   const desktop = getDesktopBridge();
   if (desktop?.translate) {
-    return desktop.translate({ text, sourceLang, targetLang });
+    try {
+      return await desktop.translate({ text, sourceLang, targetLang });
+    } catch {
+      // Fall through to cloud API or MyMemory fallback
+    }
   }
 
   const apiBase = getRavenApiBase();
@@ -934,6 +981,23 @@ export async function fetchNeutralNewsClient(
   signal?: AbortSignal,
   options?: { categories?: NeutralNewsCategory[]; excludeSources?: string[] }
 ): Promise<NeutralNewsResponse> {
+  const desktop = getDesktopBridge();
+  if (desktop?.fetchNews) {
+    try {
+      const data = await desktop.fetchNews({
+        category,
+        limit,
+        categories: options?.categories,
+        excludeSources: options?.excludeSources,
+      });
+      if (data && Array.isArray(data.items) && data.items.length > 0) {
+        return data;
+      }
+    } catch {
+      // Fall through to cloud API
+    }
+  }
+
   const apiBase = getRavenApiBase();
   const params = new URLSearchParams({
     category,
@@ -947,7 +1011,11 @@ export async function fetchNeutralNewsClient(
   }
   const res = await fetch(`${apiBase}/api/news?${params.toString()}`, { signal });
   if (!res.ok) {
-    throw new Error('Nepodařilo se načíst neutrální zprávy.');
+    throw new Error('Nepodařilo se načíst aktuální zprávy.');
+  }
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Server zpráv vrátil nečekanou odpověď.');
   }
   return (await res.json()) as NeutralNewsResponse;
 }

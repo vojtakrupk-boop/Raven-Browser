@@ -134,6 +134,22 @@ const NEWS_SOURCE_OPTIONS = [
   'ČT24',
   'Aktuálně.cz',
   'iROZHLAS',
+  'Deník.cz',
+  'České noviny',
+  'Reflex.cz',
+  'E15.cz',
+  'Forbes Česko',
+  'CzechCrunch',
+  'Živě.cz',
+  'Lupa.cz',
+  'Root.cz',
+  'Cnews.cz',
+  'Svět Androida',
+  'Auto.cz',
+  'fDrive.cz',
+  'Sport.cz',
+  'BBC Věda',
+  'NASA',
 ];
 
 const ACCENT_OPTIONS: Array<{ id: AccentTheme; label: string; swatch: string }> = [
@@ -969,7 +985,7 @@ export function SettingsView({
 
                 <ToggleRow
                   title="Zobrazit oblíbené služby"
-                  description="Zobrazí pod vyhledávacím polem rychlé odkazy na Gmail, Seznam Email, Outlook, YouTube, Google Maps a vaše vlastní weby."
+                  description="Zobrazí pod vyhledávacím polem rychlé zástupce na vaše oblíbené weby a aplikace Raven."
                   checked={settings.showFavoritesOnHome}
                   onChange={(v) => onUpdateSettings({ showFavoritesOnHome: v })}
                 />
@@ -1027,7 +1043,7 @@ export function SettingsView({
                   <div>
                     <div className="text-sm font-medium">Výchozí oblíbené služby</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
-                      Obnoví původní pětici služeb (Gmail, Seznam Email, Outlook, YouTube, Google Maps).
+                      Obnoví výchozí pětici zástupců (YouTube, Seznam.cz, Wikipedie, ČT24, GitHub).
                     </div>
                   </div>
                   <button
@@ -1105,7 +1121,7 @@ export function SettingsView({
               </div>
 
               <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
-                <h2 className="text-sm font-semibold mb-1">Povolené české zdroje</h2>
+                <h2 className="text-sm font-semibold mb-1">Povolené zdroje zpráv ({NEWS_SOURCE_OPTIONS.length})</h2>
                 <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] mb-4">
                   Vypněte média, která ve svém přehledu zpráv nechcete sledovat.
                 </p>
@@ -1203,8 +1219,8 @@ export function SettingsView({
                     </p>
                   )}
                   {!desktop && (
-                    <p className="text-[11.5px] text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed">
-                      Poznámka: Skutečné stažení a spouštění <span className="font-mono-tabular">.crx</span> rozšíření v jádru Chromium probíhá v nativní desktopové verzi Raven pro Windows. Ve webovém náhledu se seznam uloží pro pozdější synchronizaci.
+                    <p className="text-[11.5px] text-[#5F6368] dark:text-[#9AA0A6]">
+                      V prohlížeči se rozšíření uloží do seznamu; přímo se spouští ve Windows aplikaci Raven.
                     </p>
                   )}
                 </form>
@@ -1517,7 +1533,7 @@ export function SettingsView({
                 Soukromí a bezpečnost
               </h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Aktivní ochrany v prototypu a jasně označené funkce připravované pro desktopové jádro Chromium.
+                Blokování reklam, sledovacích skriptů a oprávnění stránek.
               </p>
 
               {/* Active Safeguards */}
@@ -1620,11 +1636,11 @@ export function SettingsView({
                 </div>
 
                 <ToggleRow
-                  title="Blokování sledovacích skriptů v jádru Chromium"
+                  title="Blokování sledovacích skriptů"
                   description={
                     desktop
-                      ? 'Aktivní v síťové vrstvě Chromium (webRequest) — blokuje analytické a reklamní skripty třetích stran.'
-                      : 'Implementováno v desktopovém jádru Electron (electron/trackerBlocker.ts) — aktivuje se automaticky ve Windows verzi.'
+                      ? 'Blokuje analytické a reklamní skripty ještě před stažením.'
+                      : 'Aktivní naplno v aplikaci Raven pro Windows.'
                   }
                   checked={settings.blockTrackers}
                   onChange={(v) => onUpdateSettings({ blockTrackers: v })}
@@ -1784,39 +1800,38 @@ export function SettingsView({
                 </div>
               </div>
 
-              {/* Planned Native Desktop Security Features */}
-              <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
-                <h2 className="text-sm font-semibold mb-1">
-                  Připravováno pro nativní desktopovou verzi (Windows 10 / 11)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                  Následující funkce vyžadují přímý přístup k síťové vrstvě Chromium a systémovému úložišti Windows. Ve webovém prototypu je nesimulujeme.
-                </p>
-                <div className="space-y-4 text-xs">
-                  <div className="flex items-start gap-3">
-                    <Shield className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-medium text-slate-800 dark:text-slate-200">
-                        Síťové blokování sledovacích skriptů (EasyPrivacy / Chromium webRequest)
+              {/* Desktop Security Info */}
+              {!desktop && (
+                <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
+                  <h2 className="text-sm font-semibold mb-3">
+                    Navíc ve Windows aplikaci Raven
+                  </h2>
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-start gap-3">
+                      <Shield className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-medium text-slate-800 dark:text-slate-200">
+                          Plné blokování reklam na YouTube a českých webech
+                        </div>
+                        <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                          Síťový filtr i automatické přeskakování videoreklam.
+                        </p>
                       </div>
-                      <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        Blokování analytických a reklamních skriptů třetích stran ještě před stažením v jádru Chromium.
-                      </p>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <KeyRound className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-medium text-slate-800 dark:text-slate-200">
-                        Bezpečné ukládání hesel (Windows Credential Manager / DPAPI)
+                    <div className="flex items-start gap-3">
+                      <KeyRound className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-medium text-slate-800 dark:text-slate-200">
+                          Systémové šifrování hesel Windows
+                        </div>
+                        <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                          Uložená přihlášení zůstávají bezpečně vázaná na váš účet Windows.
+                        </p>
                       </div>
-                      <p className="text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        Šifrovaný trezor hesel vázaný na účet Windows s podporou Windows Hello. Webový prototyp hesla neukládá v prohlížeči.
-                      </p>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
             </section>
           )}
 

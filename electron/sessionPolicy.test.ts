@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCleanChromeClientHints,
   buildCleanChromeUserAgent,
+  extractChromeVersion,
   isGoogleSessionUrl,
   isPersistentAuthHost,
+  rewriteCleanBrowserHeaders,
   shouldAllowAuthPopup,
 } from './sessionPolicy.ts';
 
@@ -15,6 +18,34 @@ test('buildCleanChromeUserAgent strips Electron and Raven tokens', () => {
   assert.equal(cleaned.includes('raven-browser/'), false);
   assert.equal(cleaned.includes('Chrome/136.0.7103.0'), true);
   assert.equal(cleaned.includes('Safari/537.36'), true);
+});
+
+test('buildCleanChromeClientHints and rewriteCleanBrowserHeaders include Google Chrome brand', () => {
+  assert.deepEqual(extractChromeVersion('Chrome/138.0.7204.50 Safari/537.36'), {
+    full: '138.0.7204.50',
+    major: '138',
+  });
+
+  const hints = buildCleanChromeClientHints('138.0.7204.50', 'win32');
+  assert.match(hints.secChUa, /"Google Chrome";v="138"/);
+  assert.match(hints.secChUaFullVersionList, /"Google Chrome";v="138\.0\.7204\.50"/);
+  assert.equal(hints.secChUaPlatform, '"Windows"');
+
+  const rewritten = rewriteCleanBrowserHeaders(
+    {
+      'Sec-CH-UA': '"Chromium";v="138", "Not_A Brand";v="24"',
+      'user-agent': 'Mozilla/5.0 Electron/45.7.0 Chrome/138.0.7204.50',
+      Accept: 'text/html',
+    },
+    'Mozilla/5.0 Chrome/138.0.7204.50 Safari/537.36',
+    '138.0.7204.50',
+    'win32'
+  );
+  assert.equal(rewritten.Accept, 'text/html');
+  assert.equal('Sec-CH-UA' in rewritten, false);
+  assert.equal('user-agent' in rewritten, false);
+  assert.match(rewritten['sec-ch-ua'], /"Google Chrome";v="138"/);
+  assert.equal(rewritten['User-Agent'].includes('Electron'), false);
 });
 
 test('isGoogleSessionUrl detects Google auth and workspace sites', () => {

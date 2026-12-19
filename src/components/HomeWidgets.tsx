@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Banknote,
   Bookmark,
   BookOpen,
   CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Cloud,
   CloudRain,
   CloudSun,
   Download,
   ExternalLink,
   Folder,
+  Hourglass,
   Languages,
   MapPin,
   Newspaper,
@@ -23,6 +26,7 @@ import {
   Settings2,
   ShieldCheck,
   Snowflake,
+  Sparkles,
   Sun,
   Trash2,
   Volume2,
@@ -32,10 +36,12 @@ import {
 import { loadCalendarEvents } from '../core/calendarStore';
 import { callRavenTranslate, fetchNeutralNewsClient } from '../core/desktopBridge';
 import { detectInstantAnswer, evaluateSafeMath, formatCzechNumber } from '../core/instantAnswers';
+import { getDaysUntilDate, getNamedayInfo } from '../core/namedays';
 import type {
   Bookmark as BookmarkType,
   BrowserSettings,
   DownloadItem,
+  HistoryRecord,
   NeutralNewsCategory,
   NeutralNewsItem,
   PrivacyStats,
@@ -46,6 +52,7 @@ import {
   RAVEN_BOOKMARKS_URL,
   RAVEN_CALENDAR_URL,
   RAVEN_DOWNLOADS_URL,
+  RAVEN_HISTORY_URL,
   RAVEN_NEWS_URL,
   RAVEN_PRIVACY_URL,
   RAVEN_TRANSLATE_URL,
@@ -54,10 +61,13 @@ import {
 import {
   normalizeWidgetConfigs,
   WORLD_CLOCK_PRESETS,
+  type CountdownWidgetConfig,
+  type FxWidgetConfig,
   type NoteTone,
   type WidgetConfigs,
 } from '../core/widgetConfigs';
 import type { HomeWidgetId } from '../core/widgets';
+import { SiteFavicon } from './SiteFavicon';
 
 interface HomeWidgetsProps {
   widgets: HomeWidgetId[];
@@ -65,6 +75,7 @@ interface HomeWidgetsProps {
   downloads: DownloadItem[];
   bookmarks: BookmarkType[];
   readingList: ReadingListItem[];
+  history?: HistoryRecord[];
   privacyStats: PrivacyStats;
   onNavigate: (url: string, title?: string) => void;
   onMoveWidget: (id: HomeWidgetId, dir: 'left' | 'right') => void;
@@ -1007,12 +1018,158 @@ const NOTE_TONE_CLASS: Record<NoteTone, string> = {
   emerald: 'bg-emerald-50/95 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/50 text-emerald-950 dark:text-emerald-50',
 };
 
+interface FxApiPayload {
+  dateLabel: string;
+  source: string;
+  rates: Array<{ code: string; name: string; amount: number; rateCzk: number; perOneCzk: number }>;
+}
+
+function FxWidgetContent({ config }: { config: FxWidgetConfig }) {
+  const [data, setData] = useState<FxApiPayload | null>(null);
+  const [error, setError] = useState(false);
+  const [amount, setAmount] = useState('100');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/fx', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('HTTP'))))
+      .then((json: FxApiPayload) => setData(json))
+      .catch((err) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setError(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (error) {
+    return <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6]">Kurzy ČNB se nepodařilo načíst.</p>;
+  }
+  if (!data) {
+    return <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6]">Načítám denní kurzy ČNB…</p>;
+  }
+
+  const featured = data.rates.filter((r) => ['EUR', 'USD', 'GBP', 'PLN'].includes(r.code));
+  const selected = data.rates.find((r) => r.code === config.baseCode) || data.rates[0];
+  const numericAmount = Number(amount.replace(',', '.'));
+  const converted = selected && Number.isFinite(numericAmount) ? numericAmount * selected.perOneCzk : null;
+
+  return (
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-2 gap-1.5">
+        {featured.slice(0, 4).map((r) => (
+          <div
+            key={r.code}
+            className="px-2.5 py-1.5 rounded-lg bg-[#F1F3F4] dark:bg-[#303134]/70 flex items-center justify-between text-xs"
+          >
+            <span className="font-semibold">{r.code}</span>
+            <span className="font-mono-tabular text-[#1A73E8] dark:text-[#8AB4F8]">
+              {r.perOneCzk.toFixed(2)} Kč
+            </span>
+          </div>
+        ))}
+      </div>
+      {selected && (
+        <div className="flex items-center gap-2 pt-0.5">
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-label={`Částka v ${selected.code}`}
+            className="w-20 h-7 px-2 rounded-lg bg-[#F1F3F4] dark:bg-[#303134] text-xs font-mono-tabular focus:outline-none focus:ring-1 focus:ring-[#1A73E8]"
+          />
+          <span className="text-[11px] font-medium text-[#5F6368] dark:text-[#9AA0A6]">
+            {selected.code} ≈
+          </span>
+          <span className="text-xs font-semibold font-mono-tabular ml-auto">
+            {converted !== null
+              ? `${converted.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
+              : '—'}
+          </span>
+        </div>
+      )}
+      <div className="text-[10.5px] text-[#5F6368] dark:text-[#9AA0A6]">
+        Zdroj: ČNB · {data.dateLabel}
+      </div>
+    </div>
+  );
+}
+
+function NamedayWidgetContent() {
+  const now = new Date();
+  const info = getNamedayInfo(now);
+  const progress = Math.min(100, Math.round((info.dayOfYear / info.daysInYear) * 100));
+  const dateLabel = now.toLocaleDateString('cs-CZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
+  return (
+    <div className="space-y-2.5">
+      <div>
+        <div className="text-[11px] text-[#5F6368] dark:text-[#9AA0A6] capitalize">{dateLabel}</div>
+        <div className="text-xl font-semibold tracking-tight mt-0.5">{info.name}</div>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[11px] text-[#5F6368] dark:text-[#9AA0A6]">
+          <span>{info.weekNumber}. týden · {info.dayOfYear}. den</span>
+          <span className="font-mono-tabular">{progress} % roku</span>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[#E8EAED] dark:bg-[#3C4043] overflow-hidden">
+          <div className="h-full rounded-full raven-accent-bg" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+      <div className="text-[11px] text-[#5F6368] dark:text-[#9AA0A6]">
+        Do konce roku zbývá <strong className="font-mono-tabular text-[#202124] dark:text-[#E8EAED]">{info.daysLeftInYear}</strong> dní.
+      </div>
+    </div>
+  );
+}
+
+function CountdownWidgetContent({ config }: { config: CountdownWidgetConfig }) {
+  const daysLeft = getDaysUntilDate(config.targetDate);
+  const label =
+    daysLeft === null
+      ? 'Neplatné datum'
+      : daysLeft > 0
+        ? daysLeft === 1
+          ? 'den zbývá'
+          : daysLeft < 5
+            ? 'dny zbývají'
+            : 'dní zbývá'
+        : daysLeft === 0
+          ? 'právě dnes!'
+          : Math.abs(daysLeft) === 1
+            ? 'den po termínu'
+            : 'dní po termínu';
+
+  return (
+    <div className="space-y-1.5">
+      <div className="text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6] truncate">
+        {config.title}
+      </div>
+      <div className="flex items-baseline gap-2">
+        <span className="text-3xl font-semibold font-mono-tabular tracking-tight text-[#1A73E8] dark:text-[#8AB4F8]">
+          {daysLeft !== null ? Math.abs(daysLeft) : '—'}
+        </span>
+        <span className="text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6]">{label}</span>
+      </div>
+      <div className="text-[11px] font-mono-tabular text-[#5F6368] dark:text-[#9AA0A6]">
+        Cílové datum: {config.targetDate}
+      </div>
+    </div>
+  );
+}
+
 export function HomeWidgets({
   widgets,
   settings,
   downloads,
   bookmarks,
   readingList,
+  history = [],
   privacyStats,
   onNavigate,
   onMoveWidget,
@@ -1610,6 +1767,125 @@ export function HomeWidgets({
                   <QuickTranslateWidgetContent config={cfg.translate} />
                 </WidgetShell>
               );
+
+            case 'fx':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Banknote className="w-4 h-4 text-emerald-500 shrink-0" />}
+                  title="Kurzy měn (ČNB)"
+                  configPanel={
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium">Převádět měnu</span>
+                      <select
+                        value={cfg.fx.baseCode}
+                        onChange={(e) => patchWidgetConfig('fx', { baseCode: e.target.value })}
+                        className="h-7 px-2 rounded-lg bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] text-[11px]"
+                      >
+                        <option value="EUR">EUR (Euro)</option>
+                        <option value="USD">USD (Dolar)</option>
+                        <option value="GBP">GBP (Libra)</option>
+                        <option value="PLN">PLN (Zlotý)</option>
+                        <option value="CHF">CHF (Frank)</option>
+                      </select>
+                    </div>
+                  }
+                >
+                  <FxWidgetContent config={cfg.fx} />
+                </WidgetShell>
+              );
+
+            case 'nameday':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Sparkles className="w-4 h-4 text-amber-500 shrink-0" />}
+                  title="Svátek a den"
+                >
+                  <NamedayWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'countdown':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Hourglass className="w-4 h-4 text-indigo-400 shrink-0" />}
+                  title="Odpočet události"
+                  configPanel={
+                    <div className="space-y-2">
+                      <label className="block">
+                        <span className="text-[10.5px] font-medium block mb-0.5">Název události</span>
+                        <input
+                          type="text"
+                          value={cfg.countdown.title}
+                          onChange={(e) => patchWidgetConfig('countdown', { title: e.target.value })}
+                          className="w-full h-7 px-2 rounded-md bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] text-[11.5px]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[10.5px] font-medium block mb-0.5">Datum</span>
+                        <input
+                          type="date"
+                          value={cfg.countdown.targetDate}
+                          onChange={(e) => patchWidgetConfig('countdown', { targetDate: e.target.value })}
+                          className="w-full h-7 px-2 rounded-md bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] text-[11.5px] font-mono-tabular"
+                        />
+                      </label>
+                    </div>
+                  }
+                >
+                  <CountdownWidgetContent config={cfg.countdown} />
+                </WidgetShell>
+              );
+
+            case 'recent': {
+              const uniqueRecent: HistoryRecord[] = [];
+              const seen = new Set<string>();
+              for (const h of history) {
+                const key = formatDomain(h.url);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                uniqueRecent.push(h);
+                if (uniqueRecent.length >= 4) break;
+              }
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Clock className="w-4 h-4 text-sky-500 shrink-0" />}
+                  title="Poslední navštívené"
+                  actionLabel="Historie"
+                  onAction={() => onNavigate(RAVEN_HISTORY_URL)}
+                >
+                  {uniqueRecent.length === 0 ? (
+                    <div className="text-xs text-[#5F6368] dark:text-[#9AA0A6]">
+                      Navštívené weby se zde automaticky zobrazí pro rychlý návrat.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {uniqueRecent.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onNavigate(item.url, item.title)}
+                          className="w-full flex items-center gap-2.5 text-left text-xs py-1 px-2 -mx-2 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/6 cursor-pointer"
+                        >
+                          <SiteFavicon url={item.url} label={item.title} size={18} rounded="squircle" />
+                          <span className="truncate font-medium flex-1">{item.title}</span>
+                          <span className="text-[10.5px] text-[#5F6368] dark:text-[#9AA0A6] shrink-0 font-mono-tabular">
+                            {formatDomain(item.url)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </WidgetShell>
+              );
+            }
 
             case 'privacy':
               return (

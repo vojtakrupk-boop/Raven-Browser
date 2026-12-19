@@ -45,6 +45,15 @@ export interface ConverterWidgetConfig {
   preset: 'currency' | 'length' | 'temp';
 }
 
+export interface FxWidgetConfig {
+  baseCode: string;
+}
+
+export interface CountdownWidgetConfig {
+  title: string;
+  targetDate: string; // YYYY-MM-DD
+}
+
 export interface WidgetConfigs {
   pomodoro: PomodoroWidgetConfig;
   clock: ClockWidgetConfig;
@@ -54,6 +63,8 @@ export interface WidgetConfigs {
   weather: WeatherWidgetConfig;
   translate: TranslateWidgetConfig;
   converter: ConverterWidgetConfig;
+  fx: FxWidgetConfig;
+  countdown: CountdownWidgetConfig;
 }
 
 export const WORLD_CLOCK_PRESETS: Array<{ city: string; tz: string }> = [
@@ -106,6 +117,13 @@ export const DEFAULT_WIDGET_CONFIGS: WidgetConfigs = {
   },
   converter: {
     preset: 'currency',
+  },
+  fx: {
+    baseCode: 'EUR',
+  },
+  countdown: {
+    title: 'Štědrý den',
+    targetDate: `${new Date().getFullYear()}-12-24`,
   },
 };
 
@@ -192,6 +210,22 @@ export function normalizeConverterConfig(raw?: Partial<ConverterWidgetConfig>): 
   };
 }
 
+export function normalizeFxConfig(raw?: Partial<FxWidgetConfig>): FxWidgetConfig {
+  const allowed = ['EUR', 'USD', 'GBP', 'PLN', 'CHF'];
+  const code = typeof raw?.baseCode === 'string' ? raw.baseCode.trim().toUpperCase() : 'EUR';
+  return { baseCode: allowed.includes(code) ? code : 'EUR' };
+}
+
+export function normalizeCountdownConfig(raw?: Partial<CountdownWidgetConfig>): CountdownWidgetConfig {
+  const d = DEFAULT_WIDGET_CONFIGS.countdown;
+  const title = typeof raw?.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 32) : d.title;
+  const dateOk = typeof raw?.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.targetDate);
+  return {
+    title,
+    targetDate: dateOk ? raw.targetDate! : d.targetDate,
+  };
+}
+
 export function normalizeWidgetConfigs(raw?: Partial<WidgetConfigs>): WidgetConfigs {
   return {
     pomodoro: normalizePomodoroConfig(raw?.pomodoro),
@@ -202,5 +236,7 @@ export function normalizeWidgetConfigs(raw?: Partial<WidgetConfigs>): WidgetConf
     weather: normalizeWeatherConfig(raw?.weather),
     translate: normalizeTranslateConfig(raw?.translate),
     converter: normalizeConverterConfig(raw?.converter),
+    fx: normalizeFxConfig(raw?.fx),
+    countdown: normalizeCountdownConfig(raw?.countdown),
   };
 }

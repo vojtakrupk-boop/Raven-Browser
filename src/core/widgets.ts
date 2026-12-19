@@ -2,6 +2,10 @@ export type HomeWidgetId =
   | 'news'
   | 'weather'
   | 'downloads'
+  | 'fx'
+  | 'nameday'
+  | 'countdown'
+  | 'recent'
   | 'clock'
   | 'calculator'
   | 'notes'
@@ -26,7 +30,7 @@ export const HOME_WIDGET_REGISTRY: HomeWidgetDefinition[] = [
   {
     id: 'news',
     title: 'Hlavní zprávy',
-    description: 'Nejnovější neutrální zprávy z velkých českých webů bez politiky.',
+    description: 'Nejnovější neutrální zprávy z více než 20 českých a vědeckých zdrojů.',
     defaultEnabled: true,
     category: 'info',
   },
@@ -42,6 +46,34 @@ export const HOME_WIDGET_REGISTRY: HomeWidgetDefinition[] = [
     title: 'Stahování',
     description: 'Přehled právě stahovaných a posledních uložených souborů.',
     defaultEnabled: true,
+    category: 'browser',
+  },
+  {
+    id: 'fx',
+    title: 'Kurzy měn (ČNB)',
+    description: 'Oficiální denní kurzy EUR, USD, GBP a rychlý převod na Kč.',
+    defaultEnabled: false,
+    category: 'tools',
+  },
+  {
+    id: 'nameday',
+    title: 'Svátek a den',
+    description: 'Dnešní český svátek, číslo týdne a průběh roku.',
+    defaultEnabled: false,
+    category: 'info',
+  },
+  {
+    id: 'countdown',
+    title: 'Odpočet události',
+    description: 'Vlastní odpočet dnů do dovolené, zkoušky nebo svátků.',
+    defaultEnabled: false,
+    category: 'productivity',
+  },
+  {
+    id: 'recent',
+    title: 'Poslední navštívené',
+    description: 'Rychlý návrat na naposledy otevřené weby s ikonami.',
+    defaultEnabled: false,
     category: 'browser',
   },
   {

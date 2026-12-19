@@ -23,7 +23,13 @@ import type {
 } from '../core/types';
 import {
   formatDomain,
+  isInternalRavenUrl,
   normalizeExternalUrl,
+  RAVEN_AI_URL,
+  RAVEN_CALENDAR_URL,
+  RAVEN_NEWS_URL,
+  RAVEN_TRANSLATE_URL,
+  RAVEN_WEATHER_URL,
   resolveOmniboxInput,
 } from '../core/urlUtils';
 import {
@@ -39,7 +45,7 @@ import { WALLPAPER_LIBRARY, findWallpaperById } from '../data/wallpapers';
 import { HomeWidgets } from './HomeWidgets';
 import { RavenLogo } from './RavenLogo';
 import { SearchInput } from './SearchInput';
-import { SiteFavicon } from './SiteFavicon';
+import { getMonogramGradient, getMonogramInitial, SiteFavicon } from './SiteFavicon';
 import { WallpaperLibraryModal } from './WallpaperLibraryModal';
 
 interface HomeViewProps {
@@ -58,56 +64,36 @@ interface HomeViewProps {
   onUpdateSettings: (patch: Partial<BrowserSettings>) => void;
 }
 
+const QUICK_SHORTCUT_PRESETS: Array<{ name: string; url: string }> = [
+  { name: 'Zprávy', url: RAVEN_NEWS_URL },
+  { name: 'Raven AI', url: RAVEN_AI_URL },
+  { name: 'Počasí', url: RAVEN_WEATHER_URL },
+  { name: 'Překladač', url: RAVEN_TRANSLATE_URL },
+  { name: 'Kalendář', url: RAVEN_CALENDAR_URL },
+  { name: 'Alza.cz', url: 'https://www.alza.cz' },
+  { name: 'Seznam.cz', url: 'https://www.seznam.cz' },
+  { name: 'ČT24', url: 'https://ct24.ceskatelevize.cz' },
+];
+
 function BrandFavoriteIcon({ service }: { service: FavoriteService }) {
   const lower = `${service.name} ${service.url}`.toLowerCase();
 
+  if (service.url && isInternalRavenUrl(service.url)) {
+    return <SiteFavicon url={service.url} label={service.name} size={32} rounded="squircle" />;
+  }
+
   if (lower.includes('youtube')) {
     return (
-      <svg viewBox="0 0 48 48" className="w-6 h-6" aria-hidden="true">
-        <rect x="4" y="10" width="40" height="28" rx="8" fill="#FF0000" />
-        <path d="M20 18L31 24L20 30V18Z" fill="#FFFFFF" />
-      </svg>
-    );
-  }
-
-  if (lower.includes('gmail') || lower.includes('mail.google')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-6 h-6" aria-hidden="true">
-        <path fill="#4285F4" d="M6 15.5V36a3 3 0 0 0 3 3h5V22.5L6 15.5Z" />
-        <path fill="#34A853" d="M42 15.5V36a3 3 0 0 1-3 3h-5V22.5l8-7Z" />
-        <path fill="#EA4335" d="M14 22.5L24 30l10-7.5V12L24 19.5 14 12v10.5Z" />
-        <path fill="#C5221F" d="M6 15.5V12a3 3 0 0 1 4.8-2.4L14 12v10.5L6 15.5Z" />
-        <path fill="#FBBC05" d="M42 15.5V12a3 3 0 0 0-4.8-2.4L34 12v10.5l8-7Z" />
-      </svg>
-    );
-  }
-
-  if (lower.includes('google.com') || lower.includes('google.cz')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-6 h-6" aria-hidden="true">
-        <path
-          fill="#4285F4"
-          d="M43.6 24.5c0-1.5-.13-2.9-.38-4.3H24v8.2h11c-.47 2.55-1.92 4.7-4.08 6.15v5.1h6.6c3.87-3.56 6.08-8.8 6.08-15.15Z"
-        />
-        <path
-          fill="#34A853"
-          d="M24 44.5c5.52 0 10.16-1.83 13.54-4.95l-6.6-5.1c-1.83 1.23-4.18 1.96-6.94 1.96-5.34 0-9.86-3.6-11.47-8.45H5.7v5.28A20.47 20.47 0 0 0 24 44.5Z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M12.53 27.96A12.3 12.3 0 0 1 11.88 24c0-1.37.24-2.7.65-3.96v-5.28H5.7A20.47 20.47 0 0 0 3.5 24c0 3.3.79 6.43 2.2 9.24l6.83-5.28Z"
-        />
-        <path
-          fill="#EA4335"
-          d="M24 11.59c3 0 5.7 1.03 7.82 3.06l5.86-5.86C34.15 5.47 29.52 3.5 24 3.5A20.47 20.47 0 0 0 5.7 14.76l6.83 5.28c1.61-4.85 6.13-8.45 11.47-8.45Z"
-        />
+      <svg viewBox="0 0 48 48" className="w-8 h-8" aria-hidden="true">
+        <rect x="4" y="10" width="40" height="28" rx="9" fill="#FF0033" />
+        <path d="M20 18L32 24L20 30V18Z" fill="#FFFFFF" />
       </svg>
     );
   }
 
   if (lower.includes('github')) {
     return (
-      <svg viewBox="0 0 48 48" className="w-6 h-6 text-[#202124] dark:text-[#E8EAED]" aria-hidden="true">
+      <svg viewBox="0 0 48 48" className="w-7 h-7 text-[#1F2328] dark:text-[#F0F6FC]" aria-hidden="true">
         <path
           fill="currentColor"
           fillRule="evenodd"
@@ -118,42 +104,16 @@ function BrandFavoriteIcon({ service }: { service: FavoriteService }) {
     );
   }
 
-  if (lower.includes('reddit')) {
-    return (
-      <svg viewBox="0 0 48 48" className="w-6 h-6" aria-hidden="true">
-        <circle cx="24" cy="24" r="20" fill="#FF4500" />
-        <circle cx="34.5" cy="14.5" r="2.6" fill="#FFFFFF" />
-        <path
-          d="M24 18l2.6-7.6 5.5 1.3"
-          stroke="#FFFFFF"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <ellipse cx="24" cy="27.5" rx="11.5" ry="7.8" fill="#FFFFFF" />
-        <circle cx="13.5" cy="24.5" r="2.8" fill="#FFFFFF" />
-        <circle cx="34.5" cy="24.5" r="2.8" fill="#FFFFFF" />
-        <circle cx="19.8" cy="26.5" r="1.9" fill="#FF4500" />
-        <circle cx="28.2" cy="26.5" r="1.9" fill="#FF4500" />
-        <path
-          d="M19.5 31c1.3 1.2 3 1.6 4.5 1.6s3.2-.4 4.5-1.6"
-          stroke="#FF4500"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          fill="none"
-        />
-      </svg>
-    );
-  }
-
   if (service.url && /^https?:\/\//i.test(service.url)) {
-    return <SiteFavicon url={service.url} size={24} rounded="sm" />;
+    return <SiteFavicon url={service.url} label={service.name} size={32} rounded="squircle" />;
   }
 
-  const initial = (service.name.trim()[0] || 'W').toUpperCase();
+  const initial = getMonogramInitial(service.name, service.url);
   return (
-    <span className="w-6 h-6 rounded-full bg-[#E8F0FE] dark:bg-[#8AB4F8]/20 text-[#1A73E8] dark:text-[#8AB4F8] font-bold text-xs inline-flex items-center justify-center">
+    <span
+      style={{ background: getMonogramGradient(service.name || service.url) }}
+      className="w-8 h-8 rounded-[10px] text-white font-semibold text-sm inline-flex items-center justify-center shadow-xs"
+    >
       {initial || <Globe className="w-4 h-4" />}
     </span>
   );
@@ -196,10 +156,6 @@ export function HomeView({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
       if (e.key === 'Escape') {
         setModalOpen(false);
         setWidgetsModalOpen(false);
@@ -220,14 +176,15 @@ export function HomeView({
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = newName.trim();
-    const normalized = normalizeExternalUrl(newUrl);
+    const raw = newUrl.trim();
+    const normalized = isInternalRavenUrl(raw) ? raw : normalizeExternalUrl(raw);
 
     if (!trimmedName) {
       setFormError('Zadejte název stránky.');
       return;
     }
     if (!normalized) {
-      setFormError('Zadejte platnou webovou adresu (např. seznam.cz).');
+      setFormError('Zadejte platnou webovou adresu (např. seznam.cz) nebo aplikaci Raven.');
       return;
     }
 
@@ -314,8 +271,8 @@ export function HomeView({
       </div>
 
       {/* Centered Authentic Google Chrome Hero: Wordmark + Search Pill + Circular Shortcuts */}
-      <div className="relative z-30 flex-1 flex flex-col items-center justify-center px-5 py-8 sm:py-10 min-h-[290px]">
-        <div className="w-full max-w-[700px] flex flex-col items-center">
+      <div className="relative z-30 shrink-0 flex-1 flex flex-col items-center justify-center px-5 py-8 sm:py-10 min-h-[290px]">
+        <div className="w-full max-w-[920px] flex flex-col items-center">
           <div className="mb-7 flex items-center gap-3 select-none">
             <RavenLogo
               className={`w-[38px] h-[38px] ${
@@ -377,10 +334,10 @@ export function HomeView({
                         }
                       }}
                       title={service.name}
-                      className={`w-[48px] h-[48px] rounded-full inline-flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73E8] ${
+                      className={`w-[50px] h-[50px] rounded-[15px] inline-flex items-center justify-center transition-transform duration-150 group-hover:-translate-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73E8] ${
                         hasPhotoOverlayText
-                          ? 'bg-white/95 dark:bg-[#303134]/95 shadow-sm'
-                          : 'bg-[#F1F3F4] dark:bg-[#303134]'
+                          ? 'bg-white/95 dark:bg-[#2B2D32]/95 shadow-sm ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
+                          : 'bg-[#F1F3F4] dark:bg-[#2B2D32] ring-1 ring-black/[0.04] dark:ring-white/[0.08]'
                       }`}
                     >
                       <BrandFavoriteIcon service={service} />
@@ -414,10 +371,10 @@ export function HomeView({
                       setModalOpen(true);
                     }}
                     aria-label="Přidat vlastní oblíbenou stránku"
-                    className={`w-[48px] h-[48px] rounded-full text-[#202124] dark:text-[#E8EAED] inline-flex items-center justify-center transition-colors duration-150 cursor-pointer ${
+                    className={`w-[50px] h-[50px] rounded-[15px] text-[#202124] dark:text-[#E8EAED] inline-flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                       hasPhotoOverlayText
-                        ? 'bg-white/95 dark:bg-[#303134]/95 shadow-sm'
-                        : 'bg-[#F1F3F4] dark:bg-[#303134]'
+                        ? 'bg-white/95 dark:bg-[#2B2D32]/95 shadow-sm ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
+                        : 'bg-[#F1F3F4] dark:bg-[#2B2D32] ring-1 ring-black/[0.04] dark:ring-white/[0.08]'
                     }`}
                   >
                     <Plus className="w-5 h-5" />
@@ -446,6 +403,7 @@ export function HomeView({
           downloads={downloads}
           bookmarks={bookmarks}
           readingList={readingList}
+          history={history}
           privacyStats={privacyStats}
           onNavigate={onNavigate}
           onMoveWidget={(id, dir) => updateWidgets(moveWidget(activeWidgets, id, dir))}
@@ -627,6 +585,43 @@ export function HomeView({
               </button>
             </div>
 
+            {/* Live Favicon / Colored Monogram Preview */}
+            <div className="mb-4 flex items-center gap-3.5 p-3 rounded-xl bg-[#F8F9FA] dark:bg-[#202124] border border-[#E8EAED] dark:border-[#3C4043]">
+              <div className="w-[50px] h-[50px] rounded-[15px] bg-white dark:bg-[#2B2D32] ring-1 ring-black/[0.06] dark:ring-white/[0.1] flex items-center justify-center shrink-0">
+                {(() => {
+                  const previewRaw = newUrl.trim();
+                  const previewUrl = isInternalRavenUrl(previewRaw)
+                    ? previewRaw
+                    : normalizeExternalUrl(previewRaw) || '';
+                  if (previewUrl) {
+                    return <SiteFavicon url={previewUrl} label={newName} size={30} rounded="squircle" />;
+                  }
+                  return (
+                    <span
+                      style={{ background: getMonogramGradient(newName || 'Raven') }}
+                      className="w-8 h-8 rounded-[10px] text-white font-semibold text-sm inline-flex items-center justify-center"
+                    >
+                      {getMonogramInitial(newName)}
+                    </span>
+                  );
+                })()}
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-medium truncate">
+                  {newName.trim() || 'Náhled zástupce'}
+                </div>
+                <div className="text-[11.5px] text-[#5F6368] dark:text-[#9AA0A6] truncate">
+                  {newUrl.trim()
+                    ? isInternalRavenUrl(newUrl.trim())
+                      ? 'Vestavěná aplikace Raven'
+                      : normalizeExternalUrl(newUrl.trim())
+                        ? formatDomain(normalizeExternalUrl(newUrl.trim())!)
+                        : 'Ikona se načte po zadání platné adresy'
+                    : 'Ikona webu nebo barevný monogram se načtou automaticky'}
+                </div>
+              </div>
+            </div>
+
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
                 <label htmlFor="fav-name-input" className="block text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6] mb-1.5">
@@ -637,29 +632,49 @@ export function HomeView({
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Např. ČT24 nebo Seznam"
+                  placeholder="Např. Alza nebo ČT24"
                   autoFocus
                   className="w-full h-10 px-3 rounded-lg bg-[#F1F3F4] dark:bg-[#202124] border border-transparent focus:bg-white dark:focus:bg-[#202124] text-sm focus:outline-none focus:border-[#1A73E8] dark:focus:border-[#8AB4F8]"
                 />
               </div>
               <div>
                 <label htmlFor="fav-url-input" className="block text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6] mb-1.5">
-                  Webová adresa (URL)
+                  Webová adresa (URL) nebo Raven aplikace
                 </label>
                 <input
                   id="fav-url-input"
                   type="text"
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
-                  placeholder="https://ct24.ceskatelevize.cz"
+                  placeholder="alza.cz nebo raven://news"
                   className="w-full h-10 px-3 rounded-lg bg-[#F1F3F4] dark:bg-[#202124] border border-transparent focus:bg-white dark:focus:bg-[#202124] text-sm font-mono-tabular focus:outline-none focus:border-[#1A73E8] dark:focus:border-[#8AB4F8]"
                 />
-                {newUrl.trim() && normalizeExternalUrl(newUrl) && (
-                  <p className="mt-1 text-[11px] text-[#5F6368] font-mono-tabular">
-                    Doména: {formatDomain(normalizeExternalUrl(newUrl)!)}
-                  </p>
-                )}
               </div>
+
+              {/* Quick 1-click presets */}
+              <div>
+                <div className="text-[11px] font-medium text-[#5F6368] dark:text-[#9AA0A6] mb-1.5">
+                  Rychlý výběr
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_SHORTCUT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.url}
+                      type="button"
+                      onClick={() => {
+                        setNewName(preset.name);
+                        setNewUrl(preset.url);
+                        setFormError(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F1F3F4] hover:bg-[#E8EAED] dark:bg-[#202124] dark:hover:bg-[#35363A] text-[11.5px] font-medium cursor-pointer"
+                    >
+                      <SiteFavicon url={preset.url} label={preset.name} size={14} rounded="squircle" />
+                      <span>{preset.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {formError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{formError}</p>}
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button

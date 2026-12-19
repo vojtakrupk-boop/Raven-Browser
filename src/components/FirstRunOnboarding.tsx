@@ -82,10 +82,10 @@ export const FirstRunOnboarding: React.FC<FirstRunOnboardingProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[13.5px] font-medium text-[#202124] dark:text-[#E8EAED]">
-                Kalendář a volitelný Gmail
+                Zprávy, Počasí, Překladač a Kalendář
               </div>
               <div className="text-[12.5px] text-[#5F6368] dark:text-[#9AA0A6]">
-                Běžné přihlášení nevyžaduje přístup k vašim e-mailům.
+                Všechny vestavěné nástroje Raven máte pohromadě bez zbytečných reklam.
               </div>
             </div>
           </div>

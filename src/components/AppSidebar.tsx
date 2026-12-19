@@ -5,13 +5,15 @@ import {
   Sun,
 } from 'lucide-react';
 import {
+  RAVEN_AI_URL,
   RAVEN_BOOKMARKS_URL,
   RAVEN_DOWNLOADS_URL,
   RAVEN_HISTORY_URL,
   RAVEN_HOME_URL,
-  RAVEN_MAIL_URL,
   RAVEN_NEWS_URL,
   RAVEN_SETTINGS_URL,
+  RAVEN_TRANSLATE_URL,
+  RAVEN_WEATHER_URL,
 } from '../core/urlUtils';
 import { RavenAppIcon, type RavenAppIconId } from './AppIcons';
 import { RavenLogo } from './RavenLogo';
@@ -34,8 +36,10 @@ export function AppSidebar({
   onToggleSidePanel,
 }: AppSidebarProps) {
   const isHome = currentUrl === RAVEN_HOME_URL;
+  const isAi = currentUrl.startsWith(RAVEN_AI_URL);
   const isNews = currentUrl.startsWith(RAVEN_NEWS_URL);
-  const isMail = currentUrl.startsWith(RAVEN_MAIL_URL);
+  const isWeather = currentUrl.startsWith(RAVEN_WEATHER_URL);
+  const isTranslate = currentUrl.startsWith(RAVEN_TRANSLATE_URL);
   const isHistory = currentUrl.includes('section=history');
   const isBookmarks = currentUrl.includes('section=bookmarks');
   const isDownloads = currentUrl.includes('section=downloads');
@@ -54,8 +58,10 @@ export function AppSidebar({
     active: boolean;
     onClick: () => void;
   }> = [
-    { id: 'mail', label: 'Gmail', iconId: 'mail', active: isMail, onClick: () => onNavigate(RAVEN_MAIL_URL, 'Gmail') },
+    { id: 'ai', label: 'Raven AI', iconId: 'ai', active: isAi, onClick: () => onNavigate(RAVEN_AI_URL, 'Raven AI') },
     { id: 'news', label: 'Zprávy', iconId: 'news', active: isNews, onClick: () => onNavigate(RAVEN_NEWS_URL, 'Zprávy') },
+    { id: 'weather', label: 'Počasí', iconId: 'weather', active: isWeather, onClick: () => onNavigate(RAVEN_WEATHER_URL, 'Počasí') },
+    { id: 'translate', label: 'Překladač', iconId: 'translate', active: isTranslate, onClick: () => onNavigate(RAVEN_TRANSLATE_URL, 'Překladač') },
     { id: 'bookmarks', label: 'Záložky', iconId: 'bookmarks', active: isBookmarks, onClick: () => onNavigate(RAVEN_BOOKMARKS_URL) },
     { id: 'history', label: 'Historie', iconId: 'history', active: isHistory, onClick: () => onNavigate(RAVEN_HISTORY_URL) },
     { id: 'downloads', label: 'Stahování', iconId: 'downloads', active: isDownloads, onClick: () => onNavigate(RAVEN_DOWNLOADS_URL) },

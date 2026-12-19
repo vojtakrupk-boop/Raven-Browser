@@ -21,10 +21,10 @@ import {
 
 export const DEFAULT_FAVORITES: FavoriteService[] = [
   { id: 'fav-youtube', name: 'YouTube', url: 'https://www.youtube.com', category: 'media', isDefault: true },
-  { id: 'fav-google', name: 'Google', url: 'https://www.google.com', category: 'custom', isDefault: true },
+  { id: 'fav-seznam', name: 'Seznam.cz', url: 'https://www.seznam.cz', category: 'custom', isDefault: true },
+  { id: 'fav-wiki', name: 'Wikipedie', url: 'https://cs.wikipedia.org', category: 'custom', isDefault: true },
+  { id: 'fav-ct24', name: 'ČT24', url: 'https://ct24.ceskatelevize.cz', category: 'custom', isDefault: true },
   { id: 'fav-github', name: 'GitHub', url: 'https://github.com', category: 'custom', isDefault: true },
-  { id: 'fav-reddit', name: 'Reddit', url: 'https://www.reddit.com', category: 'custom', isDefault: true },
-  { id: 'fav-gmail', name: 'Gmail', url: 'https://mail.google.com', category: 'mail', isDefault: true },
 ];
 
 export const DEFAULT_BOOKMARKS: Bookmark[] = [

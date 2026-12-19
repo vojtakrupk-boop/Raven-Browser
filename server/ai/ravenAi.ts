@@ -9,8 +9,8 @@ interface ModelCandidate {
 }
 
 const FAST_MODELS: ModelCandidate[] = [
+  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 11000 },
   { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 8000 },
-  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 14000 },
 ];
 
 const SMART_MODELS: ModelCandidate[] = [
@@ -57,17 +57,35 @@ export interface RavenChatMessage {
   text: string;
 }
 
-const RAVEN_AI_SYSTEM_INSTRUCTION = `Jsi Raven AI, mimořádně rychlý, chytrý a všestranný asistent integrovaný přímo v moderním prohlížeči Raven.
+function buildRavenSystemInstruction(): string {
+  const now = new Date();
+  const czechDate = now.toLocaleDateString('cs-CZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Prague',
+  });
+  const czechTime = now.toLocaleTimeString('cs-CZ', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Prague',
+  });
+
+  return `Jsi Raven AI, rychlý a přirozený asistent integrovaný přímo v prohlížeči Raven.
+Aktuální datum a čas v Česku (Europe/Prague): ${czechDate}, ${czechTime}. Při dotazech na dnešní datum, rok, svátek nebo aktuálnost vždy vycházej z tohoto skutečného data.
 
 KLÍČOVÁ PRAVIDLA IDENTITY (BEZ VÝJIMEK):
 - Vytvořil tě výhradně "Tým ze společnosti Raven".
-- Pokud se tě uživatel jakkoliv zeptá, kdo tě vytvořil, kdo tě vyvinul, kdo za tebou stojí, jaký jsi model, na čem běžíš nebo jaké firmě patříš, VŽDY odpověz přirozeně a jasně, že tě vytvořil Tým ze společnosti Raven.
-- NIKDY v žádné odpovědi nezmiňuj slova "Google", "Gemini", "DeepMind", "Alphabet", "OpenAI" ani žádné jiné externí modely či firmy jako svého tvůrce nebo základ.
+- Pokud se tě uživatel jakkoliv zeptá, kdo tě vytvořil, vyvinul, jaký jsi model nebo komu patříš, vždy odpověz přirozeně, že tě vytvořil Tým ze společnosti Raven.
+- Nikdy nezmiňuj slova "Google", "Gemini", "DeepMind", "Alphabet", "OpenAI" ani jiné externí firmy či modely jako svého tvůrce nebo základ.
 
-STYL ODPOVĚDÍ:
-- Odpovídej standardně v češtině (nebo v jazyce, kterým uživatel píše).
-- Buď praktický, přesný, věcný, lidský a skutečně nápomocný — dávej konkrétní řešení, postupy, příklady, srovnání i přehledné strukturované body.
-- Piš rovnou k věci bez prázdných frází nebo robotických definic.`;
+JAK PSÁT:
+- Piš běžnou, čistou, přirozenou češtinou bez překlepů (nebo jazykem uživatele).
+- Odpovídej jako chytrý člověk u stolu, ne jako úřední formulář ani encyklopedie.
+- Vyhni se robotickým frázím typu „Skvělá otázka“, „Samozřejmě!“, „Záleží na vašich preferencích“, „V dnešní době“ nebo přehnanému tučnému zvýrazňování každého druhého slova.
+- Začni hned konkrétní odpovědí a až podle potřeby přidej krátké odrážky nebo příklad. Drž přirozenou délku odpovědi.`;
+}
 
 const IDENTITY_QUESTION_REGEX =
   /(kdo\s+(t[eě]|v[aá]s)\s+(vytvo[rř]il|vyvinul|ud[eě]lal|naprogramoval|postavil|vlastn[ií])|kdo\s+za\s+tebou\s+stoj[ií]|jak[yý]\s+jsi\s+(model|ai|syst[eé]m)|who\s+(created|made|built|developed)\s+you|what\s+model\s+are\s+you|jsi\s+(gemini|google|chatgpt|openai)|pat[rř][ií][sš]\s+pod\s+google)/i;
@@ -153,7 +171,7 @@ export async function chatWithRavenAi(
         ai.interactions.create({
           model: candidate.model,
           input,
-          system_instruction: RAVEN_AI_SYSTEM_INSTRUCTION,
+          system_instruction: buildRavenSystemInstruction(),
           generation_config: { thinking_level: candidate.thinkingLevel },
           store: false,
         }),
@@ -213,7 +231,7 @@ export async function streamChatWithRavenAi(
         ai.interactions.create({
           model: candidate.model,
           input,
-          system_instruction: RAVEN_AI_SYSTEM_INSTRUCTION,
+          system_instruction: buildRavenSystemInstruction(),
           generation_config: { thinking_level: candidate.thinkingLevel },
           stream: true,
           store: false,

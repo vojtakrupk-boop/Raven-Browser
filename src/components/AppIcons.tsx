@@ -5,42 +5,24 @@ interface IconProps {
 }
 
 /**
- * Crisp Google-Workspace-inspired geometric multi-color SVG icons
- * for Raven's built-in apps.
+ * Original Raven app icon family: cohesive rounded-squircle tiles with
+ * a distinct slate/indigo/teal/amber/coral/violet/emerald palette and clean
+ * geometric white glyphs — crafted specifically for Raven (zero Google lookalikes).
  */
+
 export function AppSearchIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M11 4a7 7 0 0 1 6.72 5.05"
-        stroke="#EA4335"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M4.28 9.05A7 7 0 0 1 11 4"
-        stroke="#FBBC04"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M11 18a7 7 0 0 1-6.72-8.95"
-        stroke="#34A853"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17.72 9.05A7 7 0 0 1 11 18"
-        stroke="#4285F4"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.2 16.2L20.5 20.5"
-        stroke="#4285F4"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
+      <defs>
+        <linearGradient id="rvSearchBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="100%" stopColor="#3B82F6" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvSearchBg)" />
+      <circle cx="11" cy="11" r="4.4" stroke="#FFFFFF" strokeWidth="2.1" />
+      <path d="M14.3 14.3L17.4 17.4" stroke="#7DD3FC" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="11" cy="11" r="1.4" fill="#7DD3FC" />
     </svg>
   );
 }
@@ -48,17 +30,22 @@ export function AppSearchIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppMailIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M2.5 7.2V17.5C2.5 18.33 3.17 19 4 19H6.2V10.6L2.5 7.2Z" fill="#4285F4" />
-      <path d="M21.5 7.2V17.5C21.5 18.33 20.83 19 20 19H17.8V10.6L21.5 7.2Z" fill="#34A853" />
-      <path d="M17.8 10.6V6.4L12 10.8L6.2 6.4V10.6L12 15L17.8 10.6Z" fill="#EA4335" />
+      <defs>
+        <linearGradient id="rvMailBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#0EA5E9" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvMailBg)" />
+      <rect x="5" y="7" width="14" height="10" rx="2" fill="#FFFFFF" fillOpacity="0.96" />
       <path
-        d="M17.8 6.4L20.1 4.68C20.89 4.09 22 4.65 22 5.64V7.2L17.8 10.6V6.4Z"
-        fill="#FBBC04"
+        d="M6.2 8.2L12 12.6L17.8 8.2"
+        stroke="#0284C7"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <path
-        d="M6.2 6.4L3.9 4.68C3.11 4.09 2 4.65 2 5.64V7.2L6.2 10.6V6.4Z"
-        fill="#C5221F"
-      />
+      <circle cx="17.8" cy="7.2" r="2.2" fill="#38BDF8" stroke="#0284C7" strokeWidth="1" />
     </svg>
   );
 }
@@ -66,13 +53,17 @@ export function AppMailIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppNewsIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="4" y="3.5" width="16" height="12" rx="2" fill="#1A73E8" />
-      <rect x="2.2" y="7" width="19.6" height="13.5" rx="2.2" fill="#34A853" />
-      <path d="M2.2 11.5L21.8 11.5V18.3C21.8 19.52 20.82 20.5 19.6 20.5H4.4C3.18 20.5 2.2 19.52 2.2 18.3V11.5Z" fill="#F1F3F4" />
-      <rect x="5" y="13.6" width="6.2" height="4.4" rx="0.9" fill="#EA4335" />
-      <rect x="12.6" y="13.8" width="6.4" height="1.5" rx="0.75" fill="#4285F4" />
-      <rect x="12.6" y="16.4" width="4.8" height="1.5" rx="0.75" fill="#FBBC04" />
-      <rect x="7" y="5.6" width="10" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.9" />
+      <defs>
+        <linearGradient id="rvNewsBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C2410C" />
+          <stop offset="100%" stopColor="#EA580C" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvNewsBg)" />
+      <rect x="5.4" y="6" width="13.2" height="4.4" rx="1.2" fill="#FFFFFF" fillOpacity="0.96" />
+      <rect x="5.4" y="12.2" width="5.8" height="5.8" rx="1.2" fill="#FDBA74" />
+      <rect x="12.6" y="12.5" width="6" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.92" />
+      <rect x="12.6" y="15.8" width="4.4" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.72" />
     </svg>
   );
 }
@@ -81,17 +72,26 @@ export function AppAiIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="ravenAiGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="50%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#D96570" />
+        <linearGradient id="rvAiBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0F172A" />
+          <stop offset="55%" stopColor="#312E81" />
+          <stop offset="100%" stopColor="#0891B2" />
         </linearGradient>
       </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvAiBg)" />
+      {/* Stylized Raven wing / prism silhouette */}
       <path
-        d="M12 2.2C12.35 7.45 16.55 11.65 21.8 12C16.55 12.35 12.35 16.55 12 21.8C11.65 16.55 7.45 12.35 2.2 12C7.45 11.65 11.65 7.45 12 2.2Z"
-        fill="url(#ravenAiGrad)"
+        d="M17.8 6.4C13.6 6.7 9.6 8.8 7.1 12.2L6.2 17.6L11.6 16.7C15 14.2 17.1 10.5 17.8 6.4Z"
+        fill="#FFFFFF"
+        fillOpacity="0.95"
       />
-      <circle cx="18.6" cy="5.4" r="1.4" fill="#FBBC04" />
+      <path
+        d="M6.4 17.4L12.6 11.4"
+        stroke="#0F172A"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <circle cx="15.2" cy="8.9" r="1.1" fill="#22D3EE" />
     </svg>
   );
 }
@@ -99,14 +99,18 @@ export function AppAiIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppWeatherIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="14.5" cy="9" r="5" fill="#FBBC04" />
+      <defs>
+        <linearGradient id="rvWeatherBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0369A1" />
+          <stop offset="100%" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvWeatherBg)" />
+      <circle cx="14.6" cy="9.2" r="3.4" fill="#FDE047" />
       <path
-        d="M7 19.2H16.6C18.75 19.2 20.5 17.48 20.5 15.35C20.5 13.38 19.01 11.76 17.1 11.53C16.45 9.21 14.32 7.5 11.8 7.5C8.76 7.5 6.3 9.96 6.3 13C4.48 13.28 3.1 14.84 3.1 16.72C3.1 18.09 4.21 19.2 5.58 19.2H7Z"
-        fill="#4285F4"
-      />
-      <path
-        d="M7 19.2H15.8C17.46 19.2 18.8 17.86 18.8 16.2C18.8 14.66 17.64 13.4 16.15 13.22C15.58 11.53 13.99 10.3 12.1 10.3C9.72 10.3 7.8 12.22 7.8 14.6C6.42 14.78 5.35 15.96 5.35 17.38C5.35 18.39 6.09 19.2 7 19.2Z"
-        fill="#8AB4F8"
+        d="M7.5 17.2H15.8C17.24 17.2 18.4 16.06 18.4 14.65C18.4 13.34 17.4 12.27 16.12 12.12C15.68 10.58 14.27 9.45 12.6 9.45C10.58 9.45 8.95 11.08 8.95 13.1C7.68 13.28 6.7 14.37 6.7 15.69C6.7 16.52 7.06 17.2 7.5 17.2Z"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
       />
     </svg>
   );
@@ -115,24 +119,22 @@ export function AppWeatherIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppCalendarIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="3" y="4" width="18" height="17" rx="3" fill="#4285F4" />
-      <rect x="3" y="8" width="18" height="13" rx="2" fill="#FFFFFF" />
-      <path d="M17 17L21 17V18.5C21 19.88 19.88 21 18.5 21H17V17Z" fill="#34A853" />
-      <path d="M3 17H7V21H5.5C4.12 21 3 19.88 3 18.5V17Z" fill="#188038" />
-      <path d="M17 4H18.5C19.88 4 21 5.12 21 6.5V8H17V4Z" fill="#1967D2" />
-      <rect x="17" y="8" width="4" height="9" fill="#FBBC04" />
-      <rect x="7" y="17" width="10" height="4" fill="#EA4335" />
-      <text
-        x="12"
-        y="15.4"
-        textAnchor="middle"
-        fill="#1A73E8"
-        fontSize="8.2"
-        fontWeight="700"
-        fontFamily="system-ui, -apple-system, sans-serif"
-      >
-        31
-      </text>
+      <defs>
+        <linearGradient id="rvCalBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#BE123C" />
+          <stop offset="100%" stopColor="#F43F5E" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvCalBg)" />
+      <rect x="5.5" y="6.8" width="13" height="11.4" rx="2.2" fill="#FFFFFF" fillOpacity="0.96" />
+      <rect x="5.5" y="6.8" width="13" height="3.2" rx="1.6" fill="#9F1239" />
+      <rect x="8.2" y="5" width="1.8" height="3.2" rx="0.9" fill="#FFFFFF" />
+      <rect x="14" y="5" width="1.8" height="3.2" rx="0.9" fill="#FFFFFF" />
+      <circle cx="9.2" cy="12.8" r="1.05" fill="#CBD5E1" />
+      <circle cx="12" cy="12.8" r="1.05" fill="#CBD5E1" />
+      <circle cx="14.8" cy="12.8" r="1.05" fill="#F43F5E" />
+      <circle cx="9.2" cy="15.6" r="1.05" fill="#F43F5E" />
+      <circle cx="12" cy="15.6" r="1.05" fill="#CBD5E1" />
     </svg>
   );
 }
@@ -140,10 +142,33 @@ export function AppCalendarIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppDriveIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M8.7 3.8H15.3L21.5 14.5H14.9L8.7 3.8Z" fill="#FBBC04" />
-      <path d="M2.5 14.5L8.7 3.8L12 9.5L5.8 20.2L2.5 14.5Z" fill="#0F9D58" />
-      <path d="M5.8 20.2L9.1 14.5H21.5L18.2 20.2H5.8Z" fill="#4285F4" />
-      <path d="M18.2 20.2L21.5 14.5H16.8L14.9 14.5L18.2 20.2Z" fill="#1967D2" />
+      <defs>
+        <linearGradient id="rvDriveBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4338CA" />
+          <stop offset="100%" stopColor="#6366F1" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvDriveBg)" />
+      {/* Minimal vault layers */}
+      <path
+        d="M6.2 9.6L12 6.4L17.8 9.6L12 12.8L6.2 9.6Z"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
+      />
+      <path
+        d="M6.2 12.7L12 15.9L17.8 12.7"
+        stroke="#C7D2FE"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.2 15.7L12 18.8L17.8 15.7"
+        stroke="#A5B4FC"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -151,11 +176,23 @@ export function AppDriveIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppTranslateIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="8.5" y="7.5" width="12.5" height="13" rx="2.2" fill="#E8F0FE" stroke="#4285F4" strokeWidth="1.2" />
-      <path d="M12.5 17.5L14.8 11.2L17.1 17.5" stroke="#1A73E8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13.3 15.6H16.3" stroke="#1A73E8" strokeWidth="1.4" strokeLinecap="round" />
-      <rect x="3" y="3.5" width="12.5" height="13" rx="2.2" fill="#4285F4" />
-      <path d="M6.3 7.8H12.2M9.25 6.2V7.8M10.7 7.8C10.3 10.2 8.7 12.1 6.6 13.1M7.7 9.8C8.6 11.2 10.1 12.3 11.8 12.9" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <defs>
+        <linearGradient id="rvTransBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0F766E" />
+          <stop offset="100%" stopColor="#14B8A6" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvTransBg)" />
+      <rect x="5" y="6" width="9.5" height="7" rx="2" fill="#FFFFFF" fillOpacity="0.95" />
+      <rect x="9.5" y="11" width="9.5" height="7" rx="2" fill="#99F6E4" />
+      <path d="M8 9.5H11.5" stroke="#0F766E" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M12.7 14.5H15.8M14.7 13.1L16.1 14.5L14.7 15.9"
+        stroke="#115E59"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -163,9 +200,19 @@ export function AppTranslateIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppBookmarksIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M6 3.5C6 2.95 6.45 2.5 7 2.5H17C17.55 2.5 18 2.95 18 3.5V21L12 16.8L6 21V3.5Z" fill="#FBBC04" />
-      <path d="M12 2.5H17C17.55 2.5 18 2.95 18 3.5V21L12 16.8V2.5Z" fill="#F29900" />
-      <path d="M12 6.8L13.15 9.15L15.75 9.52L13.87 11.35L14.32 13.94L12 12.71L9.68 13.94L10.13 11.35L8.25 9.52L10.85 9.15L12 6.8Z" fill="#FFFFFF" />
+      <defs>
+        <linearGradient id="rvBookBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvBookBg)" />
+      <path
+        d="M7.8 6.4C7.8 5.85 8.25 5.4 8.8 5.4H15.2C15.75 5.4 16.2 5.85 16.2 6.4V18.4L12 15.4L7.8 18.4V6.4Z"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
+      />
+      <circle cx="12" cy="10.2" r="1.5" fill="#F59E0B" />
     </svg>
   );
 }
@@ -173,10 +220,21 @@ export function AppBookmarksIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppHistoryIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="#34A853" />
-      <circle cx="12" cy="12" r="6.3" fill="#FFFFFF" />
-      <path d="M12 8V12.2L14.9 14" stroke="#188038" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M3.2 8.2L6.2 4.2L8.4 7.8L3.2 8.2Z" fill="#188038" />
+      <defs>
+        <linearGradient id="rvHistBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="100%" stopColor="#64748B" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvHistBg)" />
+      <path
+        d="M6.8 12A5.2 5.2 0 1 0 8.5 8.1"
+        stroke="#FFFFFF"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path d="M6.7 6.5V9.2H9.4" stroke="#E2E8F0" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 9.4V12.2L14 13.5" stroke="#7DD3FC" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -184,10 +242,22 @@ export function AppHistoryIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppDownloadsIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9.2" fill="#E8F0FE" />
-      <path d="M12 5.8V14.8" stroke="#1A73E8" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M8 11.4L12 15.4L16 11.4" stroke="#1A73E8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M7 17.8H17" stroke="#34A853" strokeWidth="2.2" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="rvDownBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#047857" />
+          <stop offset="100%" stopColor="#10B981" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvDownBg)" />
+      <path d="M12 6.2V14.2" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d="M8.5 11L12 14.5L15.5 11"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M7.2 17.5H16.8" stroke="#A7F3D0" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -195,13 +265,17 @@ export function AppDownloadsIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppSettingsIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="#5F6368" />
-      <circle cx="12" cy="12" r="5.8" fill="#E8EAED" />
-      <circle cx="12" cy="12" r="3" fill="#4285F4" />
-      <rect x="10.8" y="2" width="2.4" height="3.2" rx="0.8" fill="#5F6368" />
-      <rect x="10.8" y="18.8" width="2.4" height="3.2" rx="0.8" fill="#5F6368" />
-      <rect x="2" y="10.8" width="3.2" height="2.4" rx="0.8" fill="#5F6368" />
-      <rect x="18.8" y="10.8" width="3.2" height="2.4" rx="0.8" fill="#5F6368" />
+      <defs>
+        <linearGradient id="rvSetBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="100%" stopColor="#475569" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvSetBg)" />
+      <path d="M6.5 9H17.5" stroke="#94A3B8" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M6.5 15H17.5" stroke="#94A3B8" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="10" cy="9" r="2.2" fill="#FFFFFF" />
+      <circle cx="14.5" cy="15" r="2.2" fill="#38BDF8" />
     </svg>
   );
 }
@@ -209,12 +283,17 @@ export function AppSettingsIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppExtensionsIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M9.5 4.2C9.5 2.98 10.48 2 11.7 2C12.92 2 13.9 2.98 13.9 4.2V5.5H17.5C18.33 5.5 19 6.17 19 7V10.6H20.3C21.52 10.6 22.5 11.58 22.5 12.8C22.5 14.02 21.52 15 20.3 15H19V19C19 19.83 18.33 20.5 17.5 20.5H13.5V19.1C13.5 17.88 12.52 16.9 11.3 16.9C10.08 16.9 9.1 17.88 9.1 19.1V20.5H5.5C4.67 20.5 4 19.83 4 19V15.4H5.3C6.52 15.4 7.5 14.42 7.5 13.2C7.5 11.98 6.52 11 5.3 11H4V7C4 6.17 4.67 5.5 5.5 5.5H9.5V4.2Z"
-        fill="#4285F4"
-      />
-      <circle cx="11.7" cy="4.2" r="1.4" fill="#FBBC04" />
-      <circle cx="20.2" cy="12.8" r="1.4" fill="#34A853" />
+      <defs>
+        <linearGradient id="rvExtBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6D28D9" />
+          <stop offset="100%" stopColor="#8B5CF6" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvExtBg)" />
+      <rect x="6" y="6" width="5.2" height="5.2" rx="1.4" fill="#FFFFFF" fillOpacity="0.96" />
+      <rect x="12.8" y="6" width="5.2" height="5.2" rx="2.6" fill="#DDD6FE" />
+      <rect x="6" y="12.8" width="5.2" height="5.2" rx="1.4" fill="#C4B5FD" />
+      <rect x="12.8" y="12.8" width="5.2" height="5.2" rx="1.4" fill="#FFFFFF" fillOpacity="0.96" />
     </svg>
   );
 }
@@ -222,11 +301,15 @@ export function AppExtensionsIcon({ className = 'w-6 h-6' }: IconProps) {
 export function AppFocusIcon({ className = 'w-6 h-6' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="13" r="8.2" fill="#EA4335" />
-      <circle cx="12" cy="13" r="5.6" fill="#FFFFFF" />
-      <path d="M12 13L12 9" stroke="#EA4335" strokeWidth="2.1" strokeLinecap="round" />
-      <path d="M12 13L15.1 14.4" stroke="#FBBC04" strokeWidth="1.9" strokeLinecap="round" />
-      <rect x="9.5" y="2.2" width="5" height="2" rx="1" fill="#34A853" />
+      <defs>
+        <linearGradient id="rvFocusBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#9D174D" />
+          <stop offset="100%" stopColor="#EC4899" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvFocusBg)" />
+      <circle cx="12" cy="12" r="5.6" stroke="#FFFFFF" strokeWidth="1.9" strokeOpacity="0.92" />
+      <circle cx="12" cy="12" r="2.3" fill="#FBCFE8" />
     </svg>
   );
 }

@@ -32,6 +32,22 @@ const SOURCE_STYLE: Record<string, { label: string; bg: string; fg: string }> = 
   'ČT24': { label: 'ČT', bg: 'bg-[#004494]', fg: 'text-white' },
   'Aktuálně.cz': { label: 'A', bg: 'bg-[#E31E24]', fg: 'text-white' },
   'iROZHLAS': { label: 'iR', bg: 'bg-[#0055A5]', fg: 'text-white' },
+  'Deník.cz': { label: 'D', bg: 'bg-[#005CA9]', fg: 'text-white' },
+  'České noviny': { label: 'ČTK', bg: 'bg-[#1E3A8A]', fg: 'text-white' },
+  'Reflex.cz': { label: 'R', bg: 'bg-[#111827]', fg: 'text-white' },
+  'E15.cz': { label: 'E15', bg: 'bg-[#E11D48]', fg: 'text-white' },
+  'Forbes Česko': { label: 'F', bg: 'bg-[#18181B]', fg: 'text-white' },
+  'CzechCrunch': { label: 'CC', bg: 'bg-[#0F172A]', fg: 'text-white' },
+  'Živě.cz': { label: 'Ž', bg: 'bg-[#D97706]', fg: 'text-white' },
+  'Lupa.cz': { label: 'L', bg: 'bg-[#2563EB]', fg: 'text-white' },
+  'Root.cz': { label: 'Rt', bg: 'bg-[#16A34A]', fg: 'text-white' },
+  'Cnews.cz': { label: 'Cn', bg: 'bg-[#0284C7]', fg: 'text-white' },
+  'Svět Androida': { label: 'SA', bg: 'bg-[#059669]', fg: 'text-white' },
+  'Auto.cz': { label: 'Au', bg: 'bg-[#DC2626]', fg: 'text-white' },
+  'fDrive.cz': { label: 'fD', bg: 'bg-[#0EA5E9]', fg: 'text-white' },
+  'Sport.cz': { label: 'Sp', bg: 'bg-[#15803D]', fg: 'text-white' },
+  'BBC Věda': { label: 'BBC', bg: 'bg-[#111827]', fg: 'text-white' },
+  'NASA': { label: 'NS', bg: 'bg-[#0B3D91]', fg: 'text-white' },
 };
 
 function SourceBadge({ source }: { source: string }) {
@@ -84,6 +100,7 @@ function NewsThumb({
 
 export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNewsAppProps) {
   const [category, setCategory] = useState<NeutralNewsCategory>('all');
+  const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<NeutralNewsItem[]>([]);
   const [sources, setSources] = useState<string[]>([]);
@@ -100,7 +117,7 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    fetchNeutralNewsClient(category, 48, controller.signal, {
+    fetchNeutralNewsClient(category, 96, controller.signal, {
       categories: allowedCats && allowedCats.length > 0 ? allowedCats : undefined,
       excludeSources: blockedSources && blockedSources.length > 0 ? blockedSources : undefined,
     })
@@ -116,16 +133,26 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
     return () => controller.abort();
   }, [category, refreshTick, catsKey, blockedKey]);
 
+  const availableSources = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      counts.set(item.source, (counts.get(item.source) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [items]);
+
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
+      if (!q) return true;
+      return (
         item.title.toLowerCase().includes(q) ||
         item.source.toLowerCase().includes(q) ||
         (item.snippet || '').toLowerCase().includes(q)
-    );
-  }, [items, query]);
+      );
+    });
+  }, [items, query, sourceFilter]);
 
   const todayLabel = useMemo(() => {
     const raw = new Date().toLocaleDateString('cs-CZ', {
@@ -219,7 +246,37 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
         </div>
       </header>
 
-      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Source Filter Strip */}
+        {!loading && !error && availableSources.length > 1 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button
+              type="button"
+              onClick={() => setSourceFilter('all')}
+              className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                sourceFilter === 'all'
+                  ? 'bg-[#1A73E8] text-white dark:bg-[#8AB4F8] dark:text-[#202124]'
+                  : 'bg-white dark:bg-[#292A2D] text-[#5F6368] dark:text-[#BDC1C6] border border-[#DADCE0] dark:border-[#3C4043] hover:bg-[#F1F3F4] dark:hover:bg-[#303134]'
+              }`}
+            >
+              Všechny zdroje ({items.length})
+            </button>
+            {availableSources.map(([srcName, count]) => (
+              <button
+                key={srcName}
+                type="button"
+                onClick={() => setSourceFilter((prev) => (prev === srcName ? 'all' : srcName))}
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  sourceFilter === srcName
+                    ? 'bg-[#1A73E8] text-white dark:bg-[#8AB4F8] dark:text-[#202124]'
+                    : 'bg-white dark:bg-[#292A2D] text-[#5F6368] dark:text-[#BDC1C6] border border-[#DADCE0] dark:border-[#3C4043] hover:bg-[#F1F3F4] dark:hover:bg-[#303134]'
+                }`}
+              >
+                {srcName} <span className="opacity-70">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {/* Loading Skeleton */}
         {loading && (
           <div className="rounded-2xl bg-white dark:bg-[#292A2D] p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
@@ -263,7 +320,7 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
                 Hlavní události
               </h2>
               <span className="text-[11.5px] text-[#5F6368] dark:text-[#9AA0A6] truncate">
-                Bez politiky a konfliktů{sources.length > 0 ? ` · ${sources.join(', ')}` : ''}
+                {sources.length} aktivních zdrojů · {visibleItems.length} článků
               </span>
             </div>
 
@@ -339,7 +396,7 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
         {!loading && !error && gridItems.length > 0 && (
           <section className="rounded-2xl bg-white dark:bg-[#292A2D] p-5 sm:p-6 shadow-[0_1px_2px_rgba(60,64,67,0.12)] dark:shadow-none dark:border dark:border-[#3C4043]">
             <h2 className="text-[18px] font-medium text-[#202124] dark:text-[#E8EAED] mb-4">
-              Další přehled z českých webů
+              Další zprávy z vybraných médií
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 divide-y md:divide-y-0 divide-[#E8EAED] dark:divide-[#3C4043]">
               {gridItems.map((item) => (

@@ -7,12 +7,20 @@ import {
   Copy,
   Languages,
   Loader2,
+  Square,
   Star,
   Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { callRavenTranslate } from '../../core/desktopBridge';
+import {
+  buildOnlineTtsUrl,
+  getSpeechLocaleForLang,
+  getVoicesForLanguage,
+  ONLINE_VOICE_URI,
+  selectBestVoiceForLanguage,
+} from '../../core/speechVoices';
 
 interface LanguageOption {
   code: string;
@@ -110,12 +118,40 @@ export const RavenTranslateApp: React.FC = () => {
   const [swapSpin, setSwapSpin] = useState<number>(0);
   const [historyTab, setHistoryTab] = useState<'recent' | 'starred'>('recent');
   const [savedList, setSavedList] = useState<SavedTranslation[]>(() => loadSavedTranslations());
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [speechRate, setSpeechRate] = useState<number>(1);
+  const [speakingSide, setSpeakingSide] = useState<'src' | 'tgt' | null>(null);
+  const [srcVoiceChoice, setSrcVoiceChoice] = useState<string>('auto');
+  const [tgtVoiceChoice, setTgtVoiceChoice] = useState<string>('auto');
 
   const abortRef = useRef<AbortController | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     saveTranslationsList(savedList);
   }, [savedList]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const syncVoices = () => {
+      setAvailableVoices(window.speechSynthesis.getVoices() || []);
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', syncVoices);
+      window.speechSynthesis.cancel();
+      audioRef.current?.pause();
+    };
+  }, []);
+
+  useEffect(() => {
+    setSrcVoiceChoice('auto');
+  }, [sourceLang]);
+
+  useEffect(() => {
+    setTgtVoiceChoice('auto');
+  }, [targetLang]);
 
   const executeTranslate = async (
     textToTranslate: string,
@@ -222,13 +258,73 @@ export const RavenTranslateApp: React.FC = () => {
     }
   };
 
-  const handleSpeak = (text: string, langCode: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = getSpeechLocale(langCode);
-    window.speechSynthesis.speak(utter);
+  const stopSpeaking = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setSpeakingSide(null);
   };
+
+  const handleSpeak = (text: string, langCode: string, side: 'src' | 'tgt') => {
+    if (speakingSide === side) {
+      stopSpeaking();
+      return;
+    }
+    const cleanText = text.trim();
+    if (!cleanText || typeof window === 'undefined') return;
+    stopSpeaking();
+
+    const effectiveLang = langCode === 'auto' ? 'cs' : langCode;
+    const preferredUri = side === 'src' ? srcVoiceChoice : tgtVoiceChoice;
+
+    const playOnlineFallback = () => {
+      const url = buildOnlineTtsUrl(cleanText, effectiveLang);
+      const audio = new Audio(url);
+      audio.playbackRate = speechRate;
+      audioRef.current = audio;
+      setSpeakingSide(side);
+      audio.onended = () => setSpeakingSide(null);
+      audio.onerror = () => setSpeakingSide(null);
+      audio.play().catch(() => setSpeakingSide(null));
+    };
+
+    if (preferredUri === ONLINE_VOICE_URI) {
+      playOnlineFallback();
+      return;
+    }
+
+    if ('speechSynthesis' in window) {
+      const voices = availableVoices.length > 0 ? availableVoices : window.speechSynthesis.getVoices();
+      const chosen = selectBestVoiceForLanguage(
+        voices,
+        effectiveLang,
+        preferredUri !== 'auto' ? preferredUri : undefined
+      );
+      if (chosen) {
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.voice = chosen;
+        utter.lang = chosen.lang || getSpeechLocaleForLang(effectiveLang);
+        utter.rate = speechRate;
+        setSpeakingSide(side);
+        utter.onend = () => setSpeakingSide(null);
+        utter.onerror = () => playOnlineFallback();
+        window.speechSynthesis.speak(utter);
+        return;
+      }
+    }
+
+    // No native voice installed for this language on the device -> use real multilingual online HD audio
+    playOnlineFallback();
+  };
+
+  const effectiveSrcLang = sourceLang === 'auto' ? result?.detectedLanguageCode || 'cs' : sourceLang;
+  const srcMatchingVoices = getVoicesForLanguage(availableVoices, effectiveSrcLang);
+  const tgtMatchingVoices = getVoicesForLanguage(availableVoices, targetLang);
 
   const currentSavedItem = savedList.find(
     (item) => item.sourceText === sourceText.trim() && item.targetLang === targetLang
@@ -269,15 +365,34 @@ export const RavenTranslateApp: React.FC = () => {
             <h1 className="text-[21px] font-normal tracking-[-0.015em]">Překladač</h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void executeTranslate(sourceText, sourceLang, targetLang, true)}
-            disabled={!sourceText.trim() || loading}
-            className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-[#1A73E8] hover:bg-[#1765CC] dark:bg-[#8AB4F8] dark:text-[#202124] disabled:opacity-45 text-white text-[13.5px] font-medium transition cursor-pointer"
-          >
-            {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            Přeložit
-          </button>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:inline-flex items-center rounded-full bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] p-0.5 text-[11.5px]">
+              {[0.75, 1, 1.25].map((rate) => (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => setSpeechRate(rate)}
+                  title={`Rychlost čtení ${rate}×`}
+                  className={`px-2 py-1 rounded-full font-mono-tabular transition cursor-pointer ${
+                    speechRate === rate
+                      ? 'bg-[#1A73E8] text-white dark:bg-[#8AB4F8] dark:text-[#202124] font-medium'
+                      : 'text-[#5F6368] dark:text-[#9AA0A6] hover:text-[#202124] dark:hover:text-white'
+                  }`}
+                >
+                  {rate}×
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void executeTranslate(sourceText, sourceLang, targetLang, true)}
+              disabled={!sourceText.trim() || loading}
+              className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-[#1A73E8] hover:bg-[#1765CC] dark:bg-[#8AB4F8] dark:text-[#202124] disabled:opacity-45 text-white text-[13.5px] font-medium transition cursor-pointer"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              Přeložit
+            </button>
+          </div>
         </header>
 
         {/* Underlined Language Bar */}
@@ -406,22 +521,42 @@ export const RavenTranslateApp: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-3 mt-2">
-              <button
-                type="button"
-                onClick={() =>
-                  handleSpeak(
-                    sourceText,
-                    sourceLang === 'auto' ? result?.detectedLanguageCode || 'cs' : sourceLang
-                  )
-                }
-                disabled={!sourceText.trim()}
-                title="Poslechnout"
-                className="p-2 rounded-full text-[#5F6368] hover:bg-[#F1F3F4] dark:hover:bg-[#3C4043] disabled:opacity-35 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-              <span className="text-[12px] text-[#5F6368] dark:text-[#9AA0A6]">
+            <div className="flex items-center justify-between gap-2 pt-3 mt-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSpeak(sourceText, effectiveSrcLang, 'src')}
+                  disabled={!sourceText.trim()}
+                  title={speakingSide === 'src' ? 'Zastavit čtení' : `Poslechnout (${getLangName(effectiveSrcLang)})`}
+                  aria-label={speakingSide === 'src' ? 'Zastavit čtení zdrojového textu' : 'Poslechnout zdrojový text'}
+                  className={`p-2 rounded-full transition cursor-pointer disabled:opacity-35 shrink-0 ${
+                    speakingSide === 'src'
+                      ? 'bg-[#1A73E8] text-white'
+                      : 'text-[#5F6368] hover:bg-[#F1F3F4] dark:hover:bg-[#3C4043]'
+                  }`}
+                >
+                  {speakingSide === 'src' ? <Square className="w-3.5 h-3.5 fill-current" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+                <select
+                  aria-label="Hlas zdrojového jazyka"
+                  value={srcVoiceChoice}
+                  onChange={(e) => setSrcVoiceChoice(e.target.value)}
+                  className="max-w-[175px] h-7 px-2 rounded-full bg-[#F1F3F4] dark:bg-[#202124] text-[11px] text-[#5F6368] dark:text-[#BDC1C6] truncate focus:outline-none cursor-pointer"
+                >
+                  <option value="auto">
+                    {srcMatchingVoices.length > 0 ? `Auto (${getSpeechLocaleForLang(effectiveSrcLang)})` : `Raven HD (${getLangName(effectiveSrcLang)})`}
+                  </option>
+                  {srcMatchingVoices.length > 0 && (
+                    <option value={ONLINE_VOICE_URI}>Raven HD hlas (online)</option>
+                  )}
+                  {srcMatchingVoices.map((v) => (
+                    <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="text-[12px] text-[#5F6368] dark:text-[#9AA0A6] shrink-0">
                 {sourceText.length} / 4000
               </span>
             </div>
@@ -478,23 +613,46 @@ export const RavenTranslateApp: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-3 mt-2">
-              <div className="flex items-center gap-0.5">
+            <div className="flex items-center justify-between gap-2 pt-3 mt-2">
+              <div className="flex items-center gap-1 min-w-0">
                 <button
                   type="button"
-                  onClick={() => handleSpeak(result?.translatedText || '', targetLang)}
+                  onClick={() => handleSpeak(result?.translatedText || '', targetLang, 'tgt')}
                   disabled={!result?.translatedText}
-                  title="Poslechnout překlad"
-                  className="p-2 rounded-full text-[#5F6368] hover:bg-black/[0.06] dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+                  title={speakingSide === 'tgt' ? 'Zastavit čtení' : `Poslechnout překlad (${getLangName(targetLang)})`}
+                  aria-label={speakingSide === 'tgt' ? 'Zastavit čtení překladu' : 'Poslechnout překlad'}
+                  className={`p-2 rounded-full transition cursor-pointer disabled:opacity-35 shrink-0 ${
+                    speakingSide === 'tgt'
+                      ? 'bg-[#1A73E8] text-white'
+                      : 'text-[#5F6368] hover:bg-black/[0.06] dark:hover:bg-white/10'
+                  }`}
                 >
-                  <Volume2 className="w-4 h-4" />
+                  {speakingSide === 'tgt' ? <Square className="w-3.5 h-3.5 fill-current" /> : <Volume2 className="w-4 h-4" />}
                 </button>
+                <select
+                  aria-label="Hlas cílového jazyka"
+                  value={tgtVoiceChoice}
+                  onChange={(e) => setTgtVoiceChoice(e.target.value)}
+                  className="max-w-[175px] h-7 px-2 rounded-full bg-white dark:bg-[#303134] text-[11px] text-[#5F6368] dark:text-[#BDC1C6] truncate focus:outline-none cursor-pointer"
+                >
+                  <option value="auto">
+                    {tgtMatchingVoices.length > 0 ? `Auto (${getSpeechLocaleForLang(targetLang)})` : `Raven HD (${getLangName(targetLang)})`}
+                  </option>
+                  {tgtMatchingVoices.length > 0 && (
+                    <option value={ONLINE_VOICE_URI}>Raven HD hlas (online)</option>
+                  )}
+                  {tgtMatchingVoices.map((v) => (
+                    <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   onClick={toggleStarCurrent}
                   disabled={!result?.translatedText}
                   title="Uložit frázi"
-                  className={`p-2 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer ${
+                  className={`p-2 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer shrink-0 ${
                     currentSavedItem?.starred ? 'text-amber-500' : 'text-[#5F6368]'
                   }`}
                 >
