@@ -20,7 +20,16 @@ import {
   translateWithRaven,
   type RavenAiMode,
 } from './server/ai/ravenAi.ts';
-import { fetchNeutralNews, type NeutralNewsCategory } from './server/news/newsService.ts';
+import {
+  analyzeImageWithRavenAi,
+  generateFreeImage,
+  runRavenAiTool,
+} from './server/ai/imageService.ts';
+import {
+  ALL_NEWS_SOURCE_NAMES,
+  fetchNeutralNews,
+  type NeutralNewsCategory,
+} from './server/news/newsService.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -36,13 +45,68 @@ const VALID_CATEGORIES = new Set<SearchCategory>([
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use('/api/ai/vision', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '512kb' }));
 
-  // Enable CORS on /api/* so the installed Windows Raven app can reach the live Raven API seamlessly
+  const ALLOWED_ORIGINS = new Set<string>(
+    [
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      process.env.APP_URL,
+      process.env.VITE_APP_URL,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.replace(/\/$/, ''))
+  );
+
+  const isAllowedOrigin = (origin?: string): boolean => {
+    if (!origin) return false;
+    const normalized = origin.replace(/\/$/, '');
+    if (ALLOWED_ORIGINS.has(normalized)) return true;
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol === 'app:' || parsed.protocol === 'file:') return true;
+      if (
+        parsed.protocol === 'https:' &&
+        /^ais-(pre|dev)-[a-z0-9-]+\.[a-z0-9.-]+\.run\.app$/i.test(parsed.hostname)
+      ) {
+        return true;
+      }
+      if (
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  };
+
+  // Safe origin-checked CORS on /api/* (supports same-origin, localhost, AI Studio preview, and installed desktop app)
   app.use('/api', (req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (origin && isAllowedOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    } else if (origin === 'null') {
+      // Electron file:// packaged window sends Origin: null
+      res.setHeader('Access-Control-Allow-Origin', 'null');
+      res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -52,6 +116,18 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'raven-browser' });
+  });
+
+  app.get('/api/status', (_req, res) => {
+    const hasAiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
+    res.json({
+      ok: true,
+      aiChatConfigured: hasAiKey,
+      freeImageGenerator: true,
+      newsSourceCount: ALL_NEWS_SOURCE_NAMES.length,
+      searchProviders: getConfiguredProviders(),
+      serverTime: Date.now(),
+    });
   });
 
   // Health & configured real search providers status (no secrets exposed)
@@ -153,8 +229,13 @@ async function startServer() {
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
 
+    let clientDisconnected = false;
+    req.on('close', () => {
+      clientDisconnected = true;
+    });
+
     const sendEvent = (payload: unknown) => {
-      if (!res.writableEnded) {
+      if (!clientDisconnected && !res.writableEnded) {
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       }
     };
@@ -171,6 +252,68 @@ async function startServer() {
       if (!res.writableEnded) {
         res.end();
       }
+    }
+  });
+
+  // Free AI Image Generator (Pollinations AI proxy with Czech->English prompt enhancement)
+  app.post('/api/ai/image', async (req, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt : '';
+    const style = typeof req.body?.style === 'string' ? req.body.style : 'realistic';
+    const aspectRatio = typeof req.body?.aspectRatio === 'string' ? req.body.aspectRatio : '1:1';
+    const seed = typeof req.body?.seed === 'number' ? req.body.seed : undefined;
+    const enhance = req.body?.enhance !== false;
+
+    if (!prompt.trim() || prompt.trim().length < 2) {
+      res.status(400).json({ error: 'Zadejte prosím popis obrázku (min. 2 znaky).' });
+      return;
+    }
+
+    try {
+      const result = await generateFreeImage({ prompt, style, aspectRatio, seed, enhance });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Obrázek se nepodařilo vygenerovat.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Free Smart AI Text Tools (summarize, rewrite, email, code, eli5, brainstorm, quiz)
+  app.post('/api/ai/tool', async (req, res) => {
+    const tool = typeof req.body?.tool === 'string' ? req.body.tool : '';
+    const text = typeof req.body?.text === 'string' ? req.body.text : '';
+    const tone = typeof req.body?.tone === 'string' ? req.body.tone : '';
+
+    if (!tool || !text.trim()) {
+      res.status(400).json({ error: 'Vyberte nástroj a zadejte vstupní text.' });
+      return;
+    }
+
+    try {
+      const result = await runRavenAiTool({ tool, text, tone });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Nástroj Raven AI momentálně neodpovídá.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Free Multimodal Image Analyzer / OCR
+  app.post('/api/ai/vision', async (req, res) => {
+    const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+    const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : '';
+    const question = typeof req.body?.question === 'string' ? req.body.question : '';
+
+    if (!imageBase64 || !mimeType) {
+      res.status(400).json({ error: 'Nahrajte prosím platný obrázek.' });
+      return;
+    }
+
+    try {
+      const result = await analyzeImageWithRavenAi({ imageBase64, mimeType, question });
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Obrázek se nepodařilo analyzovat.';
+      res.status(502).json({ error: message });
     }
   });
 
@@ -225,15 +368,27 @@ async function startServer() {
           .map((s) => s.trim())
           .filter(Boolean)
       : undefined;
+    const rawBlockedKeywords = typeof req.query.excludeKeywords === 'string' ? req.query.excludeKeywords : '';
+    const excludeKeywords = rawBlockedKeywords
+      ? rawBlockedKeywords
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
     try {
       const payload = await fetchNeutralNews(category, rawLimit, {
         allowedCategories,
         excludeSources,
+        excludeKeywords,
       });
       res.json(payload);
     } catch {
       res.status(502).json({ error: 'Nepodařilo se načíst aktuální zprávy.' });
     }
+  });
+
+  app.get('/api/news/sources', (_req, res) => {
+    res.json({ sources: ALL_NEWS_SOURCE_NAMES, count: ALL_NEWS_SOURCE_NAMES.length });
   });
 
   // Official Czech National Bank daily exchange rates (cached 1h)

@@ -4,8 +4,10 @@ import { motion } from 'motion/react';
 import { RavenAiApp } from './components/apps/RavenAiApp';
 import { RavenCalendarApp } from './components/apps/RavenCalendarApp';
 import { RavenDriveApp } from './components/apps/RavenDriveApp';
+import { RavenFocusApp } from './components/apps/RavenFocusApp';
 import { RavenMailApp } from './components/apps/RavenMailApp';
 import { RavenNewsApp } from './components/apps/RavenNewsApp';
+import { RavenNotesApp } from './components/apps/RavenNotesApp';
 import { RavenTranslateApp } from './components/apps/RavenTranslateApp';
 import { RavenWeatherApp } from './components/apps/RavenWeatherApp';
 import { BrowserChrome } from './components/BrowserChrome';
@@ -16,6 +18,7 @@ import { NativeWebViewport } from './components/NativeWebViewport';
 import { SearchView } from './components/SearchView';
 import { SettingsView } from './components/SettingsView';
 import { SidePanel, type SidePanelTab } from './components/SidePanel';
+import { ToastStack } from './components/ToastStack';
 import { WebPageView } from './components/WebPageView';
 import {
   buildSyncableBrowserProfile,
@@ -32,10 +35,18 @@ import {
 } from './core/cloudSync';
 import {
   connectGmailWithGoogle,
+  formatGoogleAuthError,
   signInWithGoogleForRaven,
   signOutFromRaven,
   subscribeGoogleAuth,
 } from './core/googleAuth';
+import {
+  createTabSession,
+  loadTabSessions,
+  saveTabSessions,
+  type TabSession,
+} from './core/tabSessionsStore';
+import { pushToast, triggerAnimatedDownloadToast } from './core/toastBus';
 import {
   addDownloadRecord,
   addFavoriteInState,
@@ -81,9 +92,11 @@ import {
   RAVEN_AI_URL,
   RAVEN_CALENDAR_URL,
   RAVEN_DRIVE_URL,
+  RAVEN_FOCUS_URL,
   RAVEN_HOME_URL,
   RAVEN_MAIL_URL,
   RAVEN_NEWS_URL,
+  RAVEN_NOTES_URL,
   RAVEN_SETTINGS_URL,
   RAVEN_TRANSLATE_URL,
   RAVEN_WEATHER_URL,
@@ -363,7 +376,7 @@ export default function App() {
       markOnboardingDone();
       return result.accessToken;
     } catch (err) {
-      setAuthError(formatAuthError(err, false));
+      setAuthError(formatGoogleAuthError(err));
       return null;
     } finally {
       setIsSigningIn(false);
@@ -380,7 +393,7 @@ export default function App() {
       markOnboardingDone();
       return result.accessToken;
     } catch (err) {
-      setAuthError(formatAuthError(err, true));
+      setAuthError(formatGoogleAuthError(err));
       return null;
     } finally {
       setIsSigningIn(false);
@@ -566,13 +579,32 @@ export default function App() {
     return () => mq.removeEventListener('change', applyTheme);
   }, [desktop, state.settings.theme]);
 
-  // Apply font scale & accent theme preferences
+  // Apply font scale, accent theme, custom hex, and animation preferences
   useEffect(() => {
     const scale = state.settings.fontScale || 'normal';
-    document.documentElement.style.fontSize =
-      scale === 'small' ? '15px' : scale === 'large' ? '17.5px' : '16px';
+    const densityBoost =
+      state.settings.uiDensity === 'compact' ? -0.5 : state.settings.uiDensity === 'airy' ? 0.5 : 0;
+    const basePx = scale === 'small' ? 15 : scale === 'large' ? 17.5 : 16;
+    document.documentElement.style.fontSize = `${basePx + densityBoost}px`;
     document.documentElement.dataset.accent = state.settings.accent || 'indigo';
-  }, [state.settings.fontScale, state.settings.accent]);
+    document.documentElement.dataset.reduceMotion = state.settings.reduceAnimations ? 'true' : 'false';
+    const customHex = state.settings.customAccentHex;
+    if (customHex && /^#[0-9a-fA-F]{6}$/.test(customHex)) {
+      document.documentElement.style.setProperty('--raven-accent', customHex);
+      document.documentElement.style.setProperty('--raven-accent-hover', customHex);
+      document.documentElement.style.setProperty('--raven-accent-soft', `${customHex}24`);
+    } else {
+      document.documentElement.style.removeProperty('--raven-accent');
+      document.documentElement.style.removeProperty('--raven-accent-hover');
+      document.documentElement.style.removeProperty('--raven-accent-soft');
+    }
+  }, [
+    state.settings.fontScale,
+    state.settings.accent,
+    state.settings.customAccentHex,
+    state.settings.uiDensity,
+    state.settings.reduceAnimations,
+  ]);
 
   const activeTab = useMemo(() => getActiveTab(state), [state]);
   const currentEntry = useMemo(() => getCurrentEntry(activeTab), [activeTab]);
@@ -953,6 +985,7 @@ export default function App() {
   const handleTriggerExportBookmarks = () => {
     const dl = exportBookmarksAsJson(state.bookmarks);
     setState((prev) => addDownloadRecord(prev, dl));
+    triggerAnimatedDownloadToast(dl.filename, `${Math.max(1, Math.round(dl.sizeBytes / 1024))} KB`);
   };
 
   const handleExportFullProfile = () => {
@@ -1016,11 +1049,13 @@ export default function App() {
   const handleTriggerDownloadSpec = () => {
     const dl = downloadDesktopArchitectureBlueprint();
     setState((prev) => addDownloadRecord(prev, dl));
+    triggerAnimatedDownloadToast(dl.filename, `${Math.max(1, Math.round(dl.sizeBytes / 1024))} KB`);
   };
 
   const handleTriggerDownloadBuildScript = () => {
     const dl = downloadWindowsBuildScript();
     setState((prev) => addDownloadRecord(prev, dl));
+    triggerAnimatedDownloadToast(dl.filename, `${Math.max(1, Math.round(dl.sizeBytes / 1024))} KB`);
   };
 
   const handleRecordWindowsInstallerDownload = (filename: string, sizeBytes: number) => {
@@ -1033,6 +1068,24 @@ export default function App() {
         startedAt: Date.now(),
         status: 'completed',
         mimeType: 'application/vnd.microsoft.portable-executable',
+      })
+    );
+    triggerAnimatedDownloadToast(
+      filename,
+      `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+    );
+  };
+
+  const handleRecordCustomDownload = (filename: string, sizeBytes: number, mimeType: string) => {
+    setState((prev) =>
+      addDownloadRecord(prev, {
+        id: `dl-gen-${Date.now()}`,
+        filename,
+        url: 'raven://ai',
+        sizeBytes,
+        startedAt: Date.now(),
+        status: 'completed',
+        mimeType,
       })
     );
   };
@@ -1274,6 +1327,8 @@ export default function App() {
                     if (qIdx === -1) return undefined;
                     return new URLSearchParams(currentEntry.url.slice(qIdx + 1)).get('q') || undefined;
                   })()}
+                  currentPageUrl={currentEntry.url}
+                  onRecordDownload={handleRecordCustomDownload}
                   onGoHome={() => handleNavigate(RAVEN_HOME_URL)}
                 />
               </div>
@@ -1288,6 +1343,14 @@ export default function App() {
             ) : currentEntry.url.startsWith(RAVEN_TRANSLATE_URL) ? (
               <div className="flex-1 min-h-0 overflow-y-auto">
                 <RavenTranslateApp />
+              </div>
+            ) : currentEntry.url.startsWith(RAVEN_NOTES_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenNotesApp onRecordDownload={handleRecordCustomDownload} />
+              </div>
+            ) : currentEntry.url.startsWith(RAVEN_FOCUS_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenFocusApp />
               </div>
             ) : settingsRawSection !== null ? (
               <SettingsView
@@ -1390,6 +1453,38 @@ export default function App() {
         }
         onToggleFindBar={() => setFindBarOpen((v) => !v)}
         onClearHistory={handleClearHistory}
+        onSaveTabSession={() => {
+          const items = state.tabs
+            .filter((t) => !t.isAnonymous)
+            .map((t) => {
+              const e = getCurrentEntry(t);
+              return { title: e.title || e.url, url: e.url };
+            });
+          const label = `Relace ${new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })} (${items.length})`;
+          const session = createTabSession(label, items);
+          const next = [session, ...loadTabSessions()].slice(0, 20);
+          saveTabSessions(next);
+          pushToast({
+            title: `Uložena relace: ${items.length} panelů`,
+            description: 'Kdykoliv ji obnovíte v Příkazovém panelu (Ctrl+K).',
+            kind: 'success',
+            durationMs: 3200,
+          });
+        }}
+        onRestoreTabSession={(session: TabSession) => {
+          setState((prev) => {
+            let next = prev;
+            for (const item of session.tabs) {
+              next = openNewTabInState(next, item.url, { isAnonymous: false });
+            }
+            return next;
+          });
+          pushToast({
+            title: `Obnovena relace „${session.name}“`,
+            kind: 'info',
+            durationMs: 2600,
+          });
+        }}
       />
 
       {/* Tab Search Overlay (Ctrl+Shift+A) */}
@@ -1441,6 +1536,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <ToastStack />
     </div>
   );
 }

@@ -314,6 +314,24 @@ export function AppFocusIcon({ className = 'w-6 h-6' }: IconProps) {
   );
 }
 
+export function AppNotesIcon({ className = 'w-6 h-6' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="rvNotesBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvNotesBg)" />
+      <rect x="6" y="5.5" width="12" height="13" rx="2.2" fill="#FFFFFF" fillOpacity="0.96" />
+      <rect x="8.3" y="9" width="7.4" height="1.6" rx="0.8" fill="#D97706" />
+      <rect x="8.3" y="12.2" width="5.4" height="1.6" rx="0.8" fill="#F59E0B" />
+      <rect x="8.3" y="15.2" width="6.2" height="1.4" rx="0.7" fill="#FCD34D" />
+    </svg>
+  );
+}
+
 export type RavenAppIconId =
   | 'search'
   | 'mail'
@@ -328,7 +346,8 @@ export type RavenAppIconId =
   | 'downloads'
   | 'settings'
   | 'extensions'
-  | 'focus';
+  | 'focus'
+  | 'notes';
 
 export function RavenAppIcon({ id, className = 'w-6 h-6' }: { id: RavenAppIconId; className?: string }) {
   switch (id) {
@@ -360,6 +379,8 @@ export function RavenAppIcon({ id, className = 'w-6 h-6' }: { id: RavenAppIconId
       return <AppExtensionsIcon className={className} />;
     case 'focus':
       return <AppFocusIcon className={className} />;
+    case 'notes':
+      return <AppNotesIcon className={className} />;
     default:
       return <AppSearchIcon className={className} />;
   }

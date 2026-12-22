@@ -13,6 +13,8 @@ export const RAVEN_DRIVE_URL = 'raven://drive';
 export const RAVEN_TRANSLATE_URL = 'raven://translate';
 export const RAVEN_NEWS_URL = 'raven://news';
 export const RAVEN_MAIL_URL = 'raven://mail';
+export const RAVEN_NOTES_URL = 'raven://notes';
+export const RAVEN_FOCUS_URL = 'raven://focus';
 export const RAVEN_ACCOUNT_URL = 'raven://settings?section=account';
 
 const TRACKING_PARAMS = new Set([
@@ -352,6 +354,8 @@ export function getFriendlyTitleForUrl(url: string): string {
   if (url.startsWith(RAVEN_TRANSLATE_URL)) return 'Raven Překladač';
   if (url.startsWith(RAVEN_NEWS_URL)) return 'Zprávy';
   if (url.startsWith(RAVEN_MAIL_URL)) return 'Gmail';
+  if (url.startsWith(RAVEN_NOTES_URL)) return 'Raven Poznámky';
+  if (url.startsWith(RAVEN_FOCUS_URL)) return 'Raven Soustředění';
   const searchParsed = parseSearchUrl(url);
   if (searchParsed) {
     return searchParsed.query ? `${searchParsed.query} – Vyhledávání na webu` : 'Vyhledávání na webu';

@@ -433,6 +433,10 @@ export function BrowserChrome({
                     <RavenAppIcon id="news" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.startsWith(RAVEN_MAIL_URL) ? (
                     <RavenAppIcon id="mail" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://notes') ? (
+                    <RavenAppIcon id="notes" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://focus') ? (
+                    <RavenAppIcon id="focus" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.includes('section=extensions') ? (
                     <RavenAppIcon id="extensions" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.startsWith('raven://settings') ? (
@@ -777,20 +781,42 @@ export function BrowserChrome({
         {/* Right Toolbar Utility Icons */}
         <div className="flex items-center gap-0.5 shrink-0 relative">
           {/* Downloads */}
-          <button
-            type="button"
-            onClick={() => togglePopover('downloads')}
-            aria-label="Správce stahování"
-            aria-expanded={popover === 'downloads'}
-            title="Stahování"
-            className={`hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-              popover === 'downloads'
-                ? 'bg-[#1A73E8]/10 dark:bg-white/12 text-[#1A73E8] dark:text-[#8AB4F8]'
-                : 'text-[#3C4043] dark:text-[#BDC1C6] hover:bg-black/[0.06] dark:hover:bg-white/[0.09]'
-            }`}
-          >
-            <Download className="w-[16px] h-[16px]" />
-          </button>
+          {(() => {
+            const hasInProgress = downloads.some((d) => d.status === 'in_progress');
+            const recentCompleted = downloads.some(
+              (d) => d.status === 'completed' && Date.now() - d.startedAt < 12000
+            );
+            return (
+              <button
+                type="button"
+                onClick={() => togglePopover('downloads')}
+                aria-label="Správce stahování"
+                aria-expanded={popover === 'downloads'}
+                title="Stahování"
+                className={`relative hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  popover === 'downloads'
+                    ? 'bg-[#1A73E8]/10 dark:bg-white/12 text-[#1A73E8] dark:text-[#8AB4F8]'
+                    : recentCompleted
+                      ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                      : 'text-[#3C4043] dark:text-[#BDC1C6] hover:bg-black/[0.06] dark:hover:bg-white/[0.09]'
+                }`}
+              >
+                <Download
+                  className={`w-[16px] h-[16px] transition-transform ${
+                    hasInProgress ? 'animate-bounce text-[#1A73E8] dark:text-[#8AB4F8]' : ''
+                  }`}
+                />
+                {(hasInProgress || recentCompleted) && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-1 right-1 w-2 h-2 rounded-full ${
+                      hasInProgress ? 'bg-[#1A73E8] animate-ping' : 'bg-emerald-500 raven-dl-pulse'
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })()}
 
           {/* Bookmarks */}
           <button
@@ -917,6 +943,8 @@ export function BrowserChrome({
                   { label: 'Kalendář', url: RAVEN_CALENDAR_URL, iconId: 'calendar' },
                   { label: 'Disk', url: RAVEN_DRIVE_URL, iconId: 'drive' },
                   { label: 'Překladač', url: RAVEN_TRANSLATE_URL, iconId: 'translate' },
+                  { label: 'Poznámky', url: 'raven://notes', iconId: 'notes' },
+                  { label: 'Soustředění', url: 'raven://focus', iconId: 'focus' },
                   { label: 'Záložky', url: RAVEN_BOOKMARKS_URL, iconId: 'bookmarks' },
                   { label: 'Historie', url: RAVEN_HISTORY_URL, iconId: 'history' },
                   { label: 'Stahování', url: RAVEN_DOWNLOADS_URL, iconId: 'downloads' },
@@ -1227,6 +1255,8 @@ export function BrowserChrome({
                   { url: RAVEN_CALENDAR_URL, label: 'Kalendář', iconId: 'calendar' },
                   { url: RAVEN_DRIVE_URL, label: 'Disk', iconId: 'drive' },
                   { url: RAVEN_TRANSLATE_URL, label: 'Překladač', iconId: 'translate' },
+                  { url: 'raven://notes', label: 'Poznámky', iconId: 'notes' },
+                  { url: 'raven://focus', label: 'Soustředění', iconId: 'focus' },
                 ] as Array<{ url: string; label: string; iconId: RavenAppIconId }>).map((appItem) => (
                   <button
                     key={appItem.url}

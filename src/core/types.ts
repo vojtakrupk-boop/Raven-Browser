@@ -144,6 +144,12 @@ export interface BrowserSettings {
   widgetConfigs?: import('./widgetConfigs').WidgetConfigs;
   newsCategories?: NeutralNewsCategory[];
   newsBlockedSources?: string[];
+  newsBlockedKeywords?: string[];
+  newsCompactCards?: boolean;
+  uiDensity?: 'compact' | 'comfortable' | 'airy';
+  reduceAnimations?: boolean;
+  customAccentHex?: string;
+  glassIntensity?: number;
   installedExtensions?: InstalledExtension[];
   zoomLevel?: number;
   showSidebar?: boolean;

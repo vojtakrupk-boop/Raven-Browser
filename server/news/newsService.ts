@@ -76,6 +76,27 @@ const CZECH_NEWS_FEEDS: FeedSource[] = [
   // World Science
   { name: 'BBC Věda', url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', defaultCategory: 'priroda' },
   { name: 'NASA', url: 'https://www.nasa.gov/rss/dyn/breaking_news.rss', defaultCategory: 'veda' },
+  // Verified extended Czech & global sources
+  { name: 'Radiožurnál', url: 'https://radiozurnal.rozhlas.cz/rss', defaultCategory: 'svet' },
+  { name: 'Hospodářské noviny', url: 'https://domaci.hn.cz/?m=rss', defaultCategory: 'svet' },
+  { name: 'Lidovky.cz', url: 'https://servis.lidovky.cz/rss.aspx', defaultCategory: 'svet' },
+  { name: 'VědaŽivě', url: 'https://vedazive.cz/feed/', defaultCategory: 'veda' },
+  { name: 'Dotekománie', url: 'https://dotekomanie.cz/feed/', defaultCategory: 'veda' },
+  { name: 'Mobilenet', url: 'https://mobilenet.cz/rss/', defaultCategory: 'veda' },
+  { name: 'SmartMania', url: 'https://smartmania.cz/feed/', defaultCategory: 'veda' },
+  { name: 'AVmania', url: 'https://avmania.zive.cz/rss/', defaultCategory: 'veda' },
+  { name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index', defaultCategory: 'veda' },
+  { name: 'TechCrunch', url: 'https://techcrunch.com/feed/', defaultCategory: 'veda' },
+  { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml', defaultCategory: 'veda' },
+  { name: 'The Guardian Věda', url: 'https://www.theguardian.com/science/rss', defaultCategory: 'priroda' },
+  { name: 'Zdopravy.cz', url: 'https://zdopravy.cz/feed/', defaultCategory: 'doprava' },
+  { name: 'Autoforum', url: 'https://www.autoforum.cz/rss/', defaultCategory: 'doprava' },
+  { name: 'Garáž.cz', url: 'https://www.garaz.cz/rss', defaultCategory: 'doprava' },
+  { name: 'iSport.cz', url: 'https://isport.blesk.cz/rss', defaultCategory: 'sport' },
+  { name: 'Cestujlevně', url: 'https://www.cestujlevne.com/rss', defaultCategory: 'cestovani' },
+  { name: 'MovieZone', url: 'https://www.moviezone.cz/rss/', defaultCategory: 'kultura' },
+  { name: 'Totalfilm', url: 'https://www.totalfilm.cz/feed/', defaultCategory: 'kultura' },
+  { name: 'Hrej.cz', url: 'https://hrej.cz/rss/', defaultCategory: 'kultura' },
 ];
 
 export const ALL_NEWS_SOURCE_NAMES: string[] = Array.from(
@@ -432,6 +453,7 @@ async function fetchSingleFeed(source: FeedSource): Promise<string> {
 export interface FetchNewsOptions {
   allowedCategories?: string[];
   excludeSources?: string[];
+  excludeKeywords?: string[];
 }
 
 export async function fetchNeutralNews(
@@ -528,9 +550,22 @@ export async function fetchNeutralNews(
       ? new Set(options.excludeSources.map((s) => s.trim().toLowerCase()))
       : null;
 
+  const blockedKeywords =
+    options.excludeKeywords && options.excludeKeywords.length > 0
+      ? options.excludeKeywords
+          .map((k) => k.trim().toLowerCase())
+          .filter((k) => k.length >= 2)
+      : [];
+
   const filtered = newsCache.items.filter((item) => {
     if (blockedSources && blockedSources.has(item.source.toLowerCase())) {
       return false;
+    }
+    if (blockedKeywords.length > 0) {
+      const hay = `${item.title} ${item.snippet || ''} ${item.source}`.toLowerCase();
+      if (blockedKeywords.some((kw) => hay.includes(kw))) {
+        return false;
+      }
     }
     if (category !== 'all') {
       return item.category === category;

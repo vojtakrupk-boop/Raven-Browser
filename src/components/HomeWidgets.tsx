@@ -19,6 +19,7 @@ import {
   Languages,
   MapPin,
   Newspaper,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -28,11 +29,18 @@ import {
   Snowflake,
   Sparkles,
   Sun,
+  Timer,
   Trash2,
   Volume2,
   VolumeX,
+  Wind,
   X,
 } from 'lucide-react';
+import {
+  BreathingWidgetContent,
+  ColorPaletteWidgetContent,
+  StopwatchWidgetContent,
+} from './ExtraHomeWidgets';
 import { loadCalendarEvents } from '../core/calendarStore';
 import { callRavenTranslate, fetchNeutralNewsClient } from '../core/desktopBridge';
 import { detectInstantAnswer, evaluateSafeMath, formatCzechNumber } from '../core/instantAnswers';
@@ -1923,6 +1931,44 @@ export function HomeWidgets({
                       </div>
                     </div>
                   </div>
+                </WidgetShell>
+              );
+
+            case 'breathing':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Wind className="w-4 h-4 text-sky-400 shrink-0" />}
+                  title="Dechová pauza"
+                  actionLabel="Soustředění"
+                  onAction={() => onNavigate('raven://focus', 'Soustředění')}
+                >
+                  <BreathingWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'stopwatch':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Timer className="w-4 h-4 text-indigo-400 shrink-0" />}
+                  title="Stopky s mezičasy"
+                >
+                  <StopwatchWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'color':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Palette className="w-4 h-4 text-pink-400 shrink-0" />}
+                  title="Barevná paleta"
+                >
+                  <ColorPaletteWidgetContent />
                 </WidgetShell>
               );
           }

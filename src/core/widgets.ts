@@ -16,7 +16,10 @@ export type HomeWidgetId =
   | 'bookmarks'
   | 'reading-list'
   | 'translate'
-  | 'privacy';
+  | 'privacy'
+  | 'breathing'
+  | 'stopwatch'
+  | 'color';
 
 export interface HomeWidgetDefinition {
   id: HomeWidgetId;
@@ -152,6 +155,27 @@ export const HOME_WIDGET_REGISTRY: HomeWidgetDefinition[] = [
     description: 'Přehled zablokovaných trackerů a očištěných odkazů.',
     defaultEnabled: false,
     category: 'browser',
+  },
+  {
+    id: 'breathing',
+    title: 'Dechová pauza 4-7-8',
+    description: 'Krátký animovaný průvodce dechem pro zklidnění během dne.',
+    defaultEnabled: false,
+    category: 'productivity',
+  },
+  {
+    id: 'stopwatch',
+    title: 'Stopky s mezičasy',
+    description: 'Přesné stopky na setiny sekundy s ukládáním kol.',
+    defaultEnabled: false,
+    category: 'tools',
+  },
+  {
+    id: 'color',
+    title: 'Barevná paleta',
+    description: 'HEX/RGB převodník, harmonická paleta a kontrast WCAG.',
+    defaultEnabled: false,
+    category: 'tools',
   },
 ];
 

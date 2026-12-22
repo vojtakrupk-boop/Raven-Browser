@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Bookmark as BookmarkType, BrowserTab, HistoryRecord } from '../core/types';
+import { loadTabSessions, type TabSession } from '../core/tabSessionsStore';
 import {
   formatDomain,
   RAVEN_AI_URL,
@@ -23,9 +24,11 @@ import {
   RAVEN_CALENDAR_URL,
   RAVEN_DOWNLOADS_URL,
   RAVEN_DRIVE_URL,
+  RAVEN_FOCUS_URL,
   RAVEN_HISTORY_URL,
   RAVEN_HOME_URL,
   RAVEN_NEWS_URL,
+  RAVEN_NOTES_URL,
   RAVEN_PRIVACY_URL,
   RAVEN_SETTINGS_URL,
   RAVEN_TRANSLATE_URL,
@@ -51,6 +54,8 @@ interface CommandPaletteProps {
   onToggleBookmarksBar: () => void;
   onToggleFindBar: () => void;
   onClearHistory: () => void;
+  onSaveTabSession?: () => void;
+  onRestoreTabSession?: (session: TabSession) => void;
 }
 
 interface PaletteItem {
@@ -103,6 +108,8 @@ export function CommandPalette({
   onToggleBookmarksBar,
   onToggleFindBar,
   onClearHistory,
+  onSaveTabSession,
+  onRestoreTabSession,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'actions' | 'shortcuts'>(initialTab);
@@ -178,6 +185,14 @@ export function CommandPalette({
         run: onToggleFindBar,
       },
       {
+        id: 'act-save-session',
+        group: 'Rychlé akce',
+        title: `Uložit všechny otevřené panely (${tabs.filter((t) => !t.isAnonymous).length})`,
+        subtitle: 'Uloží aktuální relaci pro pozdější obnovení',
+        icon: <Bookmark className="w-4 h-4 text-[#1A73E8]" />,
+        run: () => onSaveTabSession?.(),
+      },
+      {
         id: 'act-clear-hist',
         group: 'Rychlé akce',
         title: 'Vymazat historii prohlížení',
@@ -186,14 +201,28 @@ export function CommandPalette({
       },
     ];
 
+    const savedSessions: PaletteItem[] = open
+      ? loadTabSessions().slice(0, 6).map((s) => ({
+          id: `sess-${s.id}`,
+          group: 'Uložené relace panelů',
+          title: s.name,
+          subtitle: `${s.tabs.length} panelů`,
+          icon: <RotateCcw className="w-4 h-4 text-emerald-500" />,
+          run: () => onRestoreTabSession?.(s),
+        }))
+      : [];
+
     const apps: PaletteItem[] = [
       { id: 'app-home', group: 'Aplikace Raven', title: 'Domovská stránka Raven', subtitle: 'raven://home', icon: <SiteFavicon url={RAVEN_HOME_URL} size={18} />, run: () => onNavigate(RAVEN_HOME_URL) },
-      { id: 'app-news', group: 'Aplikace Raven', title: 'Raven Zprávy', subtitle: 'Více než 20 zdrojů bez politiky', icon: <SiteFavicon url={RAVEN_NEWS_URL} size={18} />, run: () => onNavigate(RAVEN_NEWS_URL, 'Zprávy') },
-      { id: 'app-ai', group: 'Aplikace Raven', title: 'Raven AI', subtitle: 'Chytrý chat', shortcut: 'Ctrl+Shift+I', icon: <SiteFavicon url={RAVEN_AI_URL} size={18} />, run: () => onNavigate(RAVEN_AI_URL, 'Raven AI') },
+      { id: 'app-news', group: 'Aplikace Raven', title: 'Raven Zprávy', subtitle: '42 zdrojů bez politiky', icon: <SiteFavicon url={RAVEN_NEWS_URL} size={18} />, run: () => onNavigate(RAVEN_NEWS_URL, 'Zprávy') },
+      { id: 'app-ai', group: 'Aplikace Raven', title: 'Raven AI', subtitle: 'Chat, generátor obrázků, nástroje', shortcut: 'Ctrl+Shift+I', icon: <SiteFavicon url={RAVEN_AI_URL} size={18} />, run: () => onNavigate(RAVEN_AI_URL, 'Raven AI') },
+      { id: 'app-notes', group: 'Aplikace Raven', title: 'Raven Poznámky', subtitle: 'Šablony, štítky a export .md', icon: <SiteFavicon url={RAVEN_NOTES_URL} size={18} />, run: () => onNavigate(RAVEN_NOTES_URL, 'Raven Poznámky') },
+      { id: 'app-focus', group: 'Aplikace Raven', title: 'Raven Soustředění & Zvuky', subtitle: 'Pomodoro + déšť a bílý šum offline', icon: <SiteFavicon url={RAVEN_FOCUS_URL} size={18} />, run: () => onNavigate(RAVEN_FOCUS_URL, 'Raven Soustředění') },
       { id: 'app-weather', group: 'Aplikace Raven', title: 'Raven Počasí', subtitle: 'Předpověď a teplota', icon: <SiteFavicon url={RAVEN_WEATHER_URL} size={18} />, run: () => onNavigate(RAVEN_WEATHER_URL, 'Počasí') },
       { id: 'app-translate', group: 'Aplikace Raven', title: 'Raven Překladač', subtitle: 'Překlad s hlasy pro 22 jazyků', icon: <SiteFavicon url={RAVEN_TRANSLATE_URL} size={18} />, run: () => onNavigate(RAVEN_TRANSLATE_URL, 'Překladač') },
       { id: 'app-calendar', group: 'Aplikace Raven', title: 'Raven Kalendář', icon: <SiteFavicon url={RAVEN_CALENDAR_URL} size={18} />, run: () => onNavigate(RAVEN_CALENDAR_URL, 'Kalendář') },
       { id: 'app-drive', group: 'Aplikace Raven', title: 'Raven Disk', icon: <SiteFavicon url={RAVEN_DRIVE_URL} size={18} />, run: () => onNavigate(RAVEN_DRIVE_URL, 'Disk') },
+      { id: 'app-ext', group: 'Aplikace Raven', title: 'Rozšíření (Chrome Web Store)', subtitle: 'Návod, katalog a správa .crx', icon: <SiteFavicon url="raven://settings?section=extensions" size={18} />, run: () => onNavigate('raven://settings?section=extensions', 'Rozšíření') },
       { id: 'app-bm', group: 'Aplikace Raven', title: 'Záložky', icon: <SiteFavicon url={RAVEN_BOOKMARKS_URL} size={18} />, run: () => onNavigate(RAVEN_BOOKMARKS_URL) },
       { id: 'app-hist', group: 'Aplikace Raven', title: 'Historie', shortcut: 'Ctrl+H', icon: <SiteFavicon url={RAVEN_HISTORY_URL} size={18} />, run: () => onNavigate(RAVEN_HISTORY_URL) },
       { id: 'app-dl', group: 'Aplikace Raven', title: 'Stahování', shortcut: 'Ctrl+J', icon: <SiteFavicon url={RAVEN_DOWNLOADS_URL} size={18} />, run: () => onNavigate(RAVEN_DOWNLOADS_URL) },
@@ -231,8 +260,9 @@ export function CommandPalette({
       run: () => onNavigate(h.url, h.title),
     }));
 
-    return [...openTabItems, ...actions, ...apps, ...bmItems, ...histItems];
+    return [...openTabItems, ...actions, ...savedSessions, ...apps, ...bmItems, ...histItems];
   }, [
+    open,
     tabs,
     bookmarks,
     history,
@@ -245,6 +275,8 @@ export function CommandPalette({
     onToggleBookmarksBar,
     onToggleFindBar,
     onClearHistory,
+    onSaveTabSession,
+    onRestoreTabSession,
     onNavigate,
     onSelectTab,
   ]);

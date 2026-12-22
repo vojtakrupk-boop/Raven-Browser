@@ -8,9 +8,11 @@ import {
   RAVEN_AI_URL,
   RAVEN_BOOKMARKS_URL,
   RAVEN_DOWNLOADS_URL,
+  RAVEN_FOCUS_URL,
   RAVEN_HISTORY_URL,
   RAVEN_HOME_URL,
   RAVEN_NEWS_URL,
+  RAVEN_NOTES_URL,
   RAVEN_SETTINGS_URL,
   RAVEN_TRANSLATE_URL,
   RAVEN_WEATHER_URL,
@@ -40,6 +42,8 @@ export function AppSidebar({
   const isNews = currentUrl.startsWith(RAVEN_NEWS_URL);
   const isWeather = currentUrl.startsWith(RAVEN_WEATHER_URL);
   const isTranslate = currentUrl.startsWith(RAVEN_TRANSLATE_URL);
+  const isNotes = currentUrl.startsWith(RAVEN_NOTES_URL);
+  const isFocus = currentUrl.startsWith(RAVEN_FOCUS_URL);
   const isHistory = currentUrl.includes('section=history');
   const isBookmarks = currentUrl.includes('section=bookmarks');
   const isDownloads = currentUrl.includes('section=downloads');
@@ -62,6 +66,8 @@ export function AppSidebar({
     { id: 'news', label: 'Zprávy', iconId: 'news', active: isNews, onClick: () => onNavigate(RAVEN_NEWS_URL, 'Zprávy') },
     { id: 'weather', label: 'Počasí', iconId: 'weather', active: isWeather, onClick: () => onNavigate(RAVEN_WEATHER_URL, 'Počasí') },
     { id: 'translate', label: 'Překladač', iconId: 'translate', active: isTranslate, onClick: () => onNavigate(RAVEN_TRANSLATE_URL, 'Překladač') },
+    { id: 'notes', label: 'Poznámky', iconId: 'notes', active: isNotes, onClick: () => onNavigate(RAVEN_NOTES_URL, 'Poznámky') },
+    { id: 'focus', label: 'Soustředění', iconId: 'focus', active: isFocus, onClick: () => onNavigate(RAVEN_FOCUS_URL, 'Soustředění') },
     { id: 'bookmarks', label: 'Záložky', iconId: 'bookmarks', active: isBookmarks, onClick: () => onNavigate(RAVEN_BOOKMARKS_URL) },
     { id: 'history', label: 'Historie', iconId: 'history', active: isHistory, onClick: () => onNavigate(RAVEN_HISTORY_URL) },
     { id: 'downloads', label: 'Stahování', iconId: 'downloads', active: isDownloads, onClick: () => onNavigate(RAVEN_DOWNLOADS_URL) },

@@ -3,7 +3,7 @@ import type { InstalledExtension } from './types';
 export interface CuratedExtension {
   id: string;
   name: string;
-  category: 'Soukromí' | 'Vzhled' | 'Hesla' | 'Video' | 'Překlad';
+  category: 'Soukromí' | 'Vzhled' | 'Hesla' | 'Video' | 'Překlad' | 'Psaní';
   description: string;
   badge: string;
   accent: string;
@@ -139,5 +139,41 @@ export const CURATED_CHROME_EXTENSIONS: CuratedExtension[] = [
     badge: 'Překlad',
     accent: '#0f2b46',
     storeUrl: buildChromeWebStoreUrl('cofdbpoegempjloogbagkncekinflcnj'),
+  },
+  {
+    id: 'oldceeleldhonbafppcapldpdifcinji',
+    name: 'LanguageTool',
+    category: 'Psaní',
+    description: 'Kontrola pravopisu, gramatiky a stylu pro češtinu i desítky dalších jazyků.',
+    badge: 'Čeština',
+    accent: '#0f5bd8',
+    storeUrl: buildChromeWebStoreUrl('oldceeleldhonbafppcapldpdifcinji'),
+  },
+  {
+    id: 'gebbhagfogifgggkldgodflihgfeippi',
+    name: 'Return YouTube Dislike',
+    category: 'Video',
+    description: 'Zobrazuje počet palců dolů u videí na YouTube podle komunitních dat.',
+    badge: 'YouTube',
+    accent: '#cc0000',
+    storeUrl: buildChromeWebStoreUrl('gebbhagfogifgggkldgodflihgfeippi'),
+  },
+  {
+    id: 'clngdbkpkpeebahjckkjfobafhncgmne',
+    name: 'Stylus',
+    category: 'Vzhled',
+    description: 'Správce vlastních CSS stylů pro změnu barev a vzhledu oblíbených webů.',
+    badge: 'Motivy',
+    accent: '#008b8b',
+    storeUrl: buildChromeWebStoreUrl('clngdbkpkpeebahjckkjfobafhncgmne'),
+  },
+  {
+    id: 'omkfmpieigblcllmkgbflkikinpkodlk',
+    name: 'enhanced-h264ify',
+    category: 'Video',
+    description: 'Umožňuje vybrat kodek na YouTube (H.264 / VP9 / AV1) pro hladší přehrávání a nižší spotřebu.',
+    badge: 'Výkon',
+    accent: '#2563eb',
+    storeUrl: buildChromeWebStoreUrl('omkfmpieigblcllmkgbflkikinpkodlk'),
   },
 ];

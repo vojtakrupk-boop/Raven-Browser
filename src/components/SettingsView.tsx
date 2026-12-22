@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Bookmark,
+  Check,
   Clock,
+  Copy,
   Download,
   ExternalLink,
   FileDown,
   FolderOpen,
+  Github,
   Home,
   Image as ImageIcon,
   Keyboard,
@@ -32,9 +35,14 @@ import {
 } from 'lucide-react';
 import {
   type DesktopRuntimeInfo,
+  fetchRavenStatusClient,
   getDesktopBridge,
   isLocalInstalledApp,
+  type RavenServerStatus,
 } from '../core/desktopBridge';
+import { getGmailTokenStatus, revokeCurrentGmailToken } from '../core/googleAuth';
+import { formatRemainingMinutesCs } from '../core/googleAuthHelpers';
+import { pushToast } from '../core/toastBus';
 import {
   CURATED_CHROME_EXTENSIONS,
   normalizeInstalledExtension,
@@ -134,8 +142,11 @@ const NEWS_SOURCE_OPTIONS = [
   'ČT24',
   'Aktuálně.cz',
   'iROZHLAS',
+  'Radiožurnál',
   'Deník.cz',
   'České noviny',
+  'Hospodářské noviny',
+  'Lidovky.cz',
   'Reflex.cz',
   'E15.cz',
   'Forbes Česko',
@@ -145,11 +156,107 @@ const NEWS_SOURCE_OPTIONS = [
   'Root.cz',
   'Cnews.cz',
   'Svět Androida',
+  'VědaŽivě',
+  'Dotekománie',
+  'Mobilenet',
+  'SmartMania',
+  'AVmania',
   'Auto.cz',
   'fDrive.cz',
+  'Zdopravy.cz',
+  'Autoforum',
+  'Garáž.cz',
   'Sport.cz',
+  'iSport.cz',
+  'Cestujlevně',
+  'MovieZone',
+  'Totalfilm',
+  'Hrej.cz',
   'BBC Věda',
   'NASA',
+  'Ars Technica',
+  'TechCrunch',
+  'The Verge',
+  'The Guardian Věda',
+];
+
+const NEWS_SOURCE_PRESETS: Array<{ id: string; label: string; allowed: string[] | 'all' }> = [
+  { id: 'all', label: 'Všechny zdroje', allowed: 'all' },
+  {
+    id: 'czech-only',
+    label: 'Jen česká média',
+    allowed: NEWS_SOURCE_OPTIONS.filter(
+      (s) => !['BBC Věda', 'NASA', 'Ars Technica', 'TechCrunch', 'The Verge', 'The Guardian Věda'].includes(s)
+    ),
+  },
+  {
+    id: 'tech',
+    label: 'Věda & Tech',
+    allowed: [
+      'CzechCrunch', 'Živě.cz', 'Lupa.cz', 'Root.cz', 'Cnews.cz', 'Svět Androida',
+      'VědaŽivě', 'Dotekománie', 'Mobilenet', 'SmartMania', 'AVmania',
+      'BBC Věda', 'NASA', 'Ars Technica', 'TechCrunch', 'The Verge', 'The Guardian Věda',
+    ],
+  },
+  {
+    id: 'auto',
+    label: 'Auta & Doprava',
+    allowed: ['Auto.cz', 'fDrive.cz', 'Zdopravy.cz', 'Autoforum', 'Garáž.cz'],
+  },
+  {
+    id: 'sport',
+    label: 'Sport',
+    allowed: ['Sport.cz', 'iSport.cz', 'ČT24', 'iDNES.cz'],
+  },
+  {
+    id: 'culture',
+    label: 'Kultura & Cestování',
+    allowed: ['Reflex.cz', 'MovieZone', 'Totalfilm', 'Hrej.cz', 'Cestujlevně', 'České noviny'],
+  },
+];
+
+const GITHUB_INSTALL_STEPS: Array<{ id: string; title: string; desc: string; cmd?: string }> = [
+  {
+    id: 'prereq',
+    title: '1. Požadavky v počítači',
+    desc: 'Nainstalujte Node.js 20 nebo 22 LTS (nodejs.org) a Git (git-scm.com). Zkontrolujte verze v terminálu:',
+    cmd: 'node -v && npm -v && git --version',
+  },
+  {
+    id: 'clone',
+    title: '2. Stažení repozitáře z GitHubu',
+    desc: 'Naklonujte svůj repozitář projektu Raven do vybrané složky a přejděte do ní:',
+    cmd: 'git clone https://github.com/VAS-UCET/raven-browser.git\ncd raven-browser',
+  },
+  {
+    id: 'deps',
+    title: '3. Instalace závislostí',
+    desc: 'Nainstalujte balíčky pro webové rozhraní i backend (doporučený přepínač zabrání konfliktům verzí React 19):',
+    cmd: 'npm install --legacy-peer-deps',
+  },
+  {
+    id: 'env',
+    title: '4. Nastavení souboru .env',
+    desc: 'Zkopírujte šablonu .env.example do .env a volitelně doplňte vlastní serverový klíč pro AI a vyhledávání:',
+    cmd: 'cp .env.example .env\n# Na Windows PowerShell:\nCopy-Item .env.example .env',
+  },
+  {
+    id: 'dev',
+    title: '5. Spuštění vývojové verze (web + API)',
+    desc: 'Spustí Express server i Vite rozhraní na adrese http://localhost:3000:',
+    cmd: 'npm run dev',
+  },
+  {
+    id: 'electron',
+    title: '6. Sestavení desktopové aplikace pro Windows (.exe)',
+    desc: 'Nainstaluje Electron nástroje a vygeneruje instalátor Raven-Setup-*.exe i přenosnou verzi ve složce release/:',
+    cmd: 'npm run dist:win:x64',
+  },
+  {
+    id: 'actions',
+    title: '7. Alternativa bez instalace nástrojů (GitHub Actions)',
+    desc: 'Pushněte kód na větev main nebo spusťte workflow ručně v záložce Actions → „Build Raven Windows Installer (.exe)“. Po doběhnutí stáhněte hotový artefakt Raven-Windows-Installer.',
+  },
 ];
 
 const ACCENT_OPTIONS: Array<{ id: AccentTheme; label: string; swatch: string }> = [
@@ -256,6 +363,49 @@ export function SettingsView({
   const importFileRef = useRef<HTMLInputElement>(null);
   const [downloadingType, setDownloadingType] = useState<'exe' | 'zip' | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [newsKeywordDraft, setNewsKeywordDraft] = useState('');
+  const [copiedCmdId, setCopiedCmdId] = useState<string | null>(null);
+  const [serverStatus, setServerStatus] = useState<RavenServerStatus | null>(null);
+  const [, setTokenTick] = useState(0);
+  const [ghChecklist, setGhChecklist] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('raven_gh_checklist_v1');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (activeSection === 'desktop') {
+      fetchRavenStatusClient().then(setServerStatus).catch(() => {});
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (activeSection !== 'account' || !hasGmailToken) return;
+    const id = window.setInterval(() => setTokenTick((t) => t + 1), 15000);
+    return () => window.clearInterval(id);
+  }, [activeSection, hasGmailToken]);
+
+  const toggleGhStep = (stepId: string) => {
+    setGhChecklist((prev) => {
+      const next = prev.includes(stepId) ? prev.filter((id) => id !== stepId) : [...prev, stepId];
+      try {
+        window.localStorage.setItem('raven_gh_checklist_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const copyCommand = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedCmdId(id);
+    pushToast({ title: 'Příkaz zkopírován', kind: 'success', durationMs: 1800 });
+    setTimeout(() => setCopiedCmdId(null), 1600);
+  };
 
   const handleDownloadInstaller = async (type: 'exe' | 'zip', fallbackFilename: string) => {
     if (downloadingType) return;
@@ -611,6 +761,81 @@ export function SettingsView({
                   </a>
                 </div>
               </div>
+
+              {/* Session & Token Security Diagnostics */}
+              {(() => {
+                const tokenStatus = getGmailTokenStatus();
+                const badgeText =
+                  tokenStatus.state === 'valid'
+                    ? `Aktivní (${formatRemainingMinutesCs(tokenStatus.remainingSeconds)})`
+                    : tokenStatus.state === 'expiring'
+                      ? `Brzy vyprší (${formatRemainingMinutesCs(tokenStatus.remainingSeconds)})`
+                      : 'Není aktivní';
+                return (
+                  <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <KeyRound className="w-4 h-4 text-[#1A73E8] dark:text-[#8AB4F8]" />
+                        <h2 className="text-sm font-semibold">Zabezpečení relace a přístupových tokenů</h2>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                          tokenStatus.state === 'valid'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : tokenStatus.state === 'expiring'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-[#F1F3F4] dark:bg-[#303134] text-[#5F6368] dark:text-[#9AA0A6]'
+                        }`}
+                      >
+                        Gmail token: {badgeText}
+                      </span>
+                    </div>
+
+                    <ul className="space-y-1.5 text-xs text-[#5F6368] dark:text-[#9AA0A6]">
+                      <li>• Přístupové tokeny Google OAuth jsou drženy <strong>výhradně v operační paměti</strong> — nikdy se neukládají do localStorage ani cookies.</li>
+                      <li>• Platnost tokenu se automaticky hlídá a po vypršení nebo při přepnutí účtu se bezpečně vymaže.</li>
+                      <li>• Při odhlášení Raven odešle skutečný požadavek na odvolání tokenu na servery Google (<span className="font-mono-tabular">oauth2.googleapis.com/revoke</span>).</li>
+                    </ul>
+
+                    {hasGmailToken && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await revokeCurrentGmailToken();
+                          pushToast({ title: 'Přístupový token Gmailu odvolán', kind: 'info', durationMs: 2600 });
+                        }}
+                        className="h-8 px-3.5 rounded-lg border border-[#DADCE0] dark:border-[#3C4043] hover:bg-rose-500/10 hover:text-rose-600 text-xs font-medium cursor-pointer"
+                      >
+                        Odvolat Gmail token hned
+                      </button>
+                    )}
+
+                    <div className="pt-3 border-t border-[#E8EAED] dark:border-[#3C4043]">
+                      <div className="text-xs font-semibold mb-2">Kompatibilita se službami Google</div>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { label: 'Gmail', href: 'https://mail.google.com' },
+                          { label: 'Kalendář', href: 'https://calendar.google.com' },
+                          { label: 'Disk', href: 'https://drive.google.com' },
+                          { label: 'Kontakty', href: 'https://contacts.google.com' },
+                          { label: 'Zabezpečení účtu', href: 'https://myaccount.google.com/security' },
+                        ].map((link) => (
+                          <a
+                            key={link.label}
+                            href={link.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-8 px-3 rounded-lg bg-[#F1F3F4] hover:bg-[#E8EAED] dark:bg-[#303134] dark:hover:bg-[#3C4043] text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            {link.label}
+                            <ExternalLink className="w-3 h-3 opacity-70" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </section>
           )}
 
@@ -763,17 +988,17 @@ export function SettingsView({
                   </div>
                 </div>
 
-                {/* Accent Palette */}
+                {/* Accent Palette + Custom Hex */}
                 <div className="pt-4 border-t border-[#E8EAED] dark:border-[#3C4043]">
                   <h2 className="text-sm font-semibold mb-2.5">Akcentní odstín</h2>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {ACCENT_OPTIONS.map((opt) => {
-                      const active = (settings.accent || 'indigo') === opt.id;
+                      const active = !settings.customAccentHex && (settings.accent || 'indigo') === opt.id;
                       return (
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => onUpdateSettings({ accent: opt.id })}
+                          onClick={() => onUpdateSettings({ accent: opt.id, customAccentHex: undefined })}
                           className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                             active
                               ? 'border-[#1A73E8] dark:border-[#8AB4F8] bg-[#E8F0FE] dark:bg-[#1A73E8]/15 text-[#1A73E8] dark:text-white'
@@ -781,6 +1006,45 @@ export function SettingsView({
                           }`}
                         >
                           <span className={`w-3.5 h-3.5 rounded-full ${opt.swatch}`} />
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                    <label className="inline-flex items-center gap-2 px-3 py-1 rounded-lg border border-[#DADCE0] dark:border-[#3C4043] text-xs font-medium cursor-pointer">
+                      <input
+                        type="color"
+                        value={settings.customAccentHex || '#1A73E8'}
+                        onChange={(e) => onUpdateSettings({ customAccentHex: e.target.value })}
+                        className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
+                      />
+                      Vlastní barva
+                    </label>
+                  </div>
+                </div>
+
+                {/* UI Density */}
+                <div className="pt-4 border-t border-[#E8EAED] dark:border-[#3C4043]">
+                  <h2 className="text-sm font-semibold mb-2.5">Hustota rozhraní</h2>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        { id: 'compact', label: 'Kompaktní' },
+                        { id: 'comfortable', label: 'Vyvážená' },
+                        { id: 'airy', label: 'Vzdušná' },
+                      ] as Array<{ id: 'compact' | 'comfortable' | 'airy'; label: string }>
+                    ).map((opt) => {
+                      const active = (settings.uiDensity || 'comfortable') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onUpdateSettings({ uiDensity: opt.id })}
+                          className={`py-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#1A73E8] dark:border-[#8AB4F8] bg-[#E8F0FE] dark:bg-[#1A73E8]/15 text-[#1A73E8] dark:text-[#8AB4F8]'
+                              : 'border-[#DADCE0] dark:border-[#3C4043] text-[#5F6368] dark:text-[#9AA0A6] hover:bg-[#F8F9FA] dark:hover:bg-[#303134]'
+                          }`}
+                        >
                           {opt.label}
                         </button>
                       );
@@ -800,6 +1064,12 @@ export function SettingsView({
                     description="Zmenší svislé odsazení navigační lišty pro více prostoru pro obsah stránky."
                     checked={settings.compactChrome}
                     onChange={(v) => onUpdateSettings({ compactChrome: v })}
+                  />
+                  <ToggleRow
+                    title="Plynulé animace rozhraní"
+                    description="Zapíná animace při stahování, přepínání panelů, toast oznámeních a generování AI."
+                    checked={!settings.reduceAnimations}
+                    onChange={(v) => onUpdateSettings({ reduceAnimations: !v })}
                   />
                   <ToggleRow
                     title="Úsporný režim paměti"
@@ -1120,21 +1390,97 @@ export function SettingsView({
                 </div>
               </div>
 
+              {/* Muted Keywords */}
               <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
-                <h2 className="text-sm font-semibold mb-1">Povolené zdroje zpráv ({NEWS_SOURCE_OPTIONS.length})</h2>
-                <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] mb-4">
-                  Vypněte média, která ve svém přehledu zpráv nechcete sledovat.
+                <h2 className="text-sm font-semibold mb-1">Ztlumená klíčová slova</h2>
+                <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] mb-3">
+                  Články obsahující tato slova v titulku nebo popisku se ve vašich zprávách automaticky skryjí.
                 </p>
-                <div className="divide-y divide-[#E8EAED] dark:divide-[#3C4043]">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const kw = newsKeywordDraft.trim().toLowerCase();
+                    if (kw.length < 2) return;
+                    const current = settings.newsBlockedKeywords || [];
+                    if (!current.includes(kw)) {
+                      onUpdateSettings({ newsBlockedKeywords: [...current, kw] });
+                    }
+                    setNewsKeywordDraft('');
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={newsKeywordDraft}
+                    onChange={(e) => setNewsKeywordDraft(e.target.value)}
+                    placeholder="Např. kryptoměny, bulvár, hokej…"
+                    className="flex-1 h-9 px-3 rounded-lg bg-[#F1F3F4] dark:bg-[#202124] border border-[#DADCE0] dark:border-[#3C4043] text-xs focus:outline-none focus:border-[#1A73E8]"
+                  />
+                  <button
+                    type="submit"
+                    className="h-9 px-4 rounded-lg bg-[#1A73E8] hover:bg-[#1765CC] text-white text-xs font-medium cursor-pointer"
+                  >
+                    Přidat
+                  </button>
+                </form>
+                {(settings.newsBlockedKeywords || []).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(settings.newsBlockedKeywords || []).map((kw) => (
+                      <button
+                        key={kw}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSettings({
+                            newsBlockedKeywords: (settings.newsBlockedKeywords || []).filter((k) => k !== kw),
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-medium cursor-pointer hover:bg-rose-500/20"
+                      >
+                        {kw} ×
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 className="text-sm font-semibold">Povolené zdroje zpráv ({NEWS_SOURCE_OPTIONS.length})</h2>
+                    <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6]">
+                      Rychlé předvolby nebo ruční výběr médií, která chcete sledovat.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {NEWS_SOURCE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        const nextBlocked =
+                          preset.allowed === 'all'
+                            ? []
+                            : NEWS_SOURCE_OPTIONS.filter((s) => !preset.allowed.includes(s));
+                        onUpdateSettings({ newsBlockedSources: nextBlocked });
+                        pushToast({ title: `Zprávy: ${preset.label}`, kind: 'success', durationMs: 2000 });
+                      }}
+                      className="px-2.5 py-1 rounded-full border border-[#DADCE0] dark:border-[#3C4043] hover:border-[#1A73E8] hover:text-[#1A73E8] text-xs font-medium cursor-pointer transition"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 divide-y divide-[#E8EAED] dark:divide-[#3C4043]">
                   {NEWS_SOURCE_OPTIONS.map((source) => {
                     const blocked = settings.newsBlockedSources || [];
                     const isAllowed = !blocked.includes(source);
                     return (
                       <label
                         key={source}
-                        className="flex items-center justify-between gap-4 py-3 text-sm cursor-pointer"
+                        className="flex items-center justify-between gap-4 py-2.5 text-sm cursor-pointer"
                       >
-                        <span className="font-medium text-[#202124] dark:text-[#E8EAED]">{source}</span>
+                        <span className="font-medium text-[#202124] dark:text-[#E8EAED] truncate">{source}</span>
                         <input
                           type="checkbox"
                           checked={isAllowed}
@@ -1144,7 +1490,7 @@ export function SettingsView({
                               : blocked.filter((s) => s !== source);
                             onUpdateSettings({ newsBlockedSources: nextBlocked });
                           }}
-                          className="h-4 w-4 accent-[#1A73E8] rounded cursor-pointer"
+                          className="h-4 w-4 accent-[#1A73E8] rounded cursor-pointer shrink-0"
                         />
                       </label>
                     );
@@ -1226,6 +1572,36 @@ export function SettingsView({
                 </form>
               </div>
 
+              {/* Step-by-step install guide */}
+              <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] space-y-3">
+                <h2 className="text-sm font-semibold">Jak nainstalovat rozšíření z Chrome Web Store</h2>
+                <ol className="space-y-2 text-xs text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed list-decimal list-inside">
+                  <li>
+                    Otevřete <strong className="text-[#202124] dark:text-[#E8EAED]">chromewebstore.google.com</strong> a vyberte požadované rozšíření.
+                  </li>
+                  <li>
+                    Zkopírujte celou adresu z adresního řádku (nebo jen 32znakové ID na konci odkazu, např. <code className="font-mono-tabular px-1 py-0.5 rounded bg-[#F1F3F4] dark:bg-[#202124]">ddkjiahejlhfcafbddmgiahcphecmpfh</code>).
+                  </li>
+                  <li>
+                    Vložte odkaz nebo ID do pole výše a klikněte na <strong className="text-[#202124] dark:text-[#E8EAED]">Nainstalovat</strong> (nebo klikněte na <strong className="text-[#202124] dark:text-[#E8EAED]">Přidat</strong> u doporučených níže).
+                  </li>
+                </ol>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-[11.5px]">
+                  <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#E8EAED] dark:border-[#3C4043]">
+                    <div className="font-semibold text-[#202124] dark:text-[#E8EAED]">Ve webové verzi</div>
+                    <p className="mt-0.5 text-[#5F6368] dark:text-[#9AA0A6]">
+                      Rozšíření se uloží do vašeho seznamu — běžný prohlížeč z bezpečnostních důvodů nedovoluje webu spouštět externí <code className="font-mono-tabular">.crx</code> balíčky.
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-[#E8F0FE]/60 dark:bg-[#1A73E8]/15 border border-[#BFD7FB] dark:border-[#1A73E8]/30">
+                    <div className="font-semibold text-[#174EA6] dark:text-[#8AB4F8]">V aplikaci Raven pro Windows (.exe)</div>
+                    <p className="mt-0.5 text-[#174EA6]/90 dark:text-[#AECBFA]">
+                      Raven balíček <code className="font-mono-tabular">.crx</code> stáhne, rozbalí a automaticky načte přímo do jádra Chromium. Nejlépe fungují skriptová rozšíření (uBlock Origin Lite, Dark Reader, SponsorBlock, Privacy Badger).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* Installed Extensions */}
               <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
                 <h2 className="text-sm font-semibold mb-3">
@@ -1255,8 +1631,18 @@ export function SettingsView({
                               {ext.description}
                             </p>
                           )}
-                          <div className="mt-1 text-[10.5px] font-mono-tabular text-[#9AA0A6] truncate">
-                            ID: {ext.id}
+                          <div className="mt-1 flex items-center gap-2 text-[10.5px] font-mono-tabular text-[#9AA0A6]">
+                            <span className="truncate">ID: {ext.id}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(ext.id).catch(() => {});
+                                setExtMessage({ type: 'ok', text: `ID ${ext.id.slice(0, 8)}… zkopírováno.` });
+                              }}
+                              className="text-[#1A73E8] dark:text-[#8AB4F8] hover:underline font-sans cursor-pointer shrink-0"
+                            >
+                              Kopírovat ID
+                            </button>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1288,7 +1674,9 @@ export function SettingsView({
 
               {/* Curated Chrome Web Store Catalog */}
               <div className="mt-5 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
-                <h2 className="text-sm font-semibold mb-3">Doporučená rozšíření</h2>
+                <h2 className="text-sm font-semibold mb-3">
+                  Doporučená rozšíření ({CURATED_CHROME_EXTENSIONS.length})
+                </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {CURATED_CHROME_EXTENSIONS.map((item) => {
                     const alreadyAdded = installedExtensions.some((e) => e.id === item.id);
@@ -1303,7 +1691,7 @@ export function SettingsView({
                               {item.name}
                             </div>
                             <div className="text-[11px] text-[#1A73E8] dark:text-[#8AB4F8] font-medium">
-                              {item.category}
+                              {item.category} · {item.badge}
                             </div>
                           </div>
                           <button
@@ -1324,9 +1712,30 @@ export function SettingsView({
                             {alreadyAdded ? 'Přidáno' : 'Přidat'}
                           </button>
                         </div>
-                        <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed">
+                        <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed flex-1">
                           {item.description}
                         </p>
+                        <div className="flex items-center justify-between gap-2 pt-1 text-[10.5px]">
+                          <a
+                            href={item.storeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#5F6368] hover:text-[#1A73E8] dark:text-[#9AA0A6] dark:hover:text-[#8AB4F8]"
+                          >
+                            Otevřít ve Store
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(item.id).catch(() => {});
+                              setExtMessage({ type: 'ok', text: `ID rozšíření ${item.name} zkopírováno.` });
+                            }}
+                            className="font-mono-tabular text-[#9AA0A6] hover:text-[#1A73E8] cursor-pointer"
+                          >
+                            Kopírovat ID
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1970,16 +2379,16 @@ export function SettingsView({
 
               {!desktop && winInstaller?.available && (
                 <div className="mt-6 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex flex-col gap-4">
                     <div>
                       <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">
                         Stáhnout Raven přímo do PC (Windows 10 / 11)
                       </h2>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
+                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
                         Instalační soubor <span className="font-mono-tabular text-slate-700 dark:text-slate-300">{winInstaller.filename}</span> ({formatBytes(winInstaller.sizeBytes)}, verze {winInstaller.version}) nainstaluje Raven jako samostatnou desktopovou aplikaci se zástupcem na ploše, v nabídce Start a se standardním odinstalátorem ve Windows.
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={downloadingType !== null}
@@ -2106,6 +2515,103 @@ export function SettingsView({
                     Součástí projektu je připravený workflow soubor <span className="font-mono-tabular">.github/workflows/build-windows.yml</span>. Po nahrání repozitáře na GitHub automaticky sestaví Windows instalátor <span className="font-mono-tabular">.exe</span> na serveru <span className="font-mono-tabular">windows-latest</span> a nabídne jej přímo ke stažení v záložce Actions / Releases.
                   </p>
                 </div>
+
+                {/* Complete GitHub Installation Tutorial */}
+                <div className="p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Github className="w-5 h-5 text-[#202124] dark:text-white" />
+                      <h2 className="text-base font-semibold">
+                        Kompletní návod na instalaci přes GitHub
+                      </h2>
+                    </div>
+                    <span className="text-[11px] font-medium text-[#5F6368] dark:text-[#9AA0A6] font-mono-tabular">
+                      Hotovo: {ghChecklist.length}/{GITHUB_INSTALL_STEPS.length}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    Podrobný postup, jak Raven stáhnout z GitHubu, spustit lokálně na PC i sestavit vlastní Windows <span className="font-mono-tabular">.exe</span> instalátor. Postup si můžete odškrtávat — uloží se přímo v prohlížeči.
+                  </p>
+
+                  <div className="space-y-3">
+                    {GITHUB_INSTALL_STEPS.map((step) => {
+                      const done = ghChecklist.includes(step.id);
+                      return (
+                        <div
+                          key={step.id}
+                          className={`p-3.5 rounded-xl border transition ${
+                            done
+                              ? 'border-emerald-500/40 bg-emerald-500/[0.05]'
+                              : 'border-[#DADCE0] dark:border-[#3C4043] bg-[#F8F9FA] dark:bg-[#202124]'
+                          }`}
+                        >
+                          <label className="flex items-start gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={done}
+                              onChange={() => toggleGhStep(step.id)}
+                              className="mt-0.5 h-4 w-4 accent-emerald-600 rounded shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className={`text-xs font-semibold ${done ? 'line-through opacity-75' : ''}`}>
+                                {step.title}
+                              </div>
+                              <p className="mt-0.5 text-[11.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                {step.desc}
+                              </p>
+                            </div>
+                          </label>
+                          {step.cmd && (
+                            <div className="mt-2.5 relative rounded-lg bg-[#1E1F22] text-[#E8EAED] border border-[#3C4043]">
+                              <pre className="p-3 pr-20 text-[11.5px] font-mono-tabular overflow-x-auto leading-relaxed">
+                                <code>{step.cmd}</code>
+                              </pre>
+                              <button
+                                type="button"
+                                onClick={() => copyCommand(step.id, step.cmd!)}
+                                className="absolute top-2 right-2 px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedCmdId === step.id ? (
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                                {copiedCmdId === step.id ? 'Hotovo' : 'Kopírovat'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Server Status Card */}
+                {serverStatus && (
+                  <div className="p-5 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
+                    <h2 className="text-sm font-semibold mb-3">Stav připojených služeb Raven</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124]">
+                        <div className="text-[#5F6368] dark:text-[#9AA0A6]">Raven AI chat a nástroje</div>
+                        <div className={`mt-1 font-semibold ${serverStatus.aiChatConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600'}`}>
+                          {serverStatus.aiChatConfigured ? 'Aktivní' : 'Offline režim'}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124]">
+                        <div className="text-[#5F6368] dark:text-[#9AA0A6]">Generátor obrázků (zdarma)</div>
+                        <div className="mt-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                          {serverStatus.freeImageGenerator ? 'Dostupný' : 'Nedostupný'}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124]">
+                        <div className="text-[#5F6368] dark:text-[#9AA0A6]">Ověřené zdroje zpráv</div>
+                        <div className="mt-1 font-semibold font-mono-tabular">
+                          {serverStatus.newsSourceCount} médií
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="p-5 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043]">
                   <h2 className="text-sm font-semibold">

@@ -73,6 +73,11 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   widgetConfigs: DEFAULT_WIDGET_CONFIGS,
   newsCategories: ['svet', 'veda', 'doprava', 'sport', 'kultura', 'priroda', 'cestovani'],
   newsBlockedSources: [],
+  newsBlockedKeywords: [],
+  newsCompactCards: false,
+  uiDensity: 'comfortable',
+  reduceAnimations: false,
+  glassIntensity: 12,
   installedExtensions: [],
   zoomLevel: 100,
   showSidebar: true,
@@ -515,6 +520,9 @@ export function hydrateBrowserState(adapter: StorageAdapter = localStorageAdapte
           newsBlockedSources: Array.isArray(saved.settings.newsBlockedSources)
             ? saved.settings.newsBlockedSources
             : base.settings.newsBlockedSources,
+          newsBlockedKeywords: Array.isArray(saved.settings.newsBlockedKeywords)
+            ? saved.settings.newsBlockedKeywords
+            : base.settings.newsBlockedKeywords,
           adBlockAllowlist: Array.isArray(saved.settings.adBlockAllowlist)
             ? saved.settings.adBlockAllowlist
             : base.settings.adBlockAllowlist,

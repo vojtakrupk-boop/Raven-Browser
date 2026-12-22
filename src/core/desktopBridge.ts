@@ -979,10 +979,14 @@ export async function fetchNeutralNewsClient(
   category: NeutralNewsCategory = 'all',
   limit = 36,
   signal?: AbortSignal,
-  options?: { categories?: NeutralNewsCategory[]; excludeSources?: string[] }
+  options?: {
+    categories?: NeutralNewsCategory[];
+    excludeSources?: string[];
+    excludeKeywords?: string[];
+  }
 ): Promise<NeutralNewsResponse> {
   const desktop = getDesktopBridge();
-  if (desktop?.fetchNews) {
+  if (desktop?.fetchNews && (!options?.excludeKeywords || options.excludeKeywords.length === 0)) {
     try {
       const data = await desktop.fetchNews({
         category,
@@ -1009,6 +1013,9 @@ export async function fetchNeutralNewsClient(
   if (options?.excludeSources && options.excludeSources.length > 0) {
     params.set('excludeSources', options.excludeSources.join(','));
   }
+  if (options?.excludeKeywords && options.excludeKeywords.length > 0) {
+    params.set('excludeKeywords', options.excludeKeywords.join(','));
+  }
   const res = await fetch(`${apiBase}/api/news?${params.toString()}`, { signal });
   if (!res.ok) {
     throw new Error('Nepodařilo se načíst aktuální zprávy.');
@@ -1018,4 +1025,98 @@ export async function fetchNeutralNewsClient(
     throw new Error('Server zpráv vrátil nečekanou odpověď.');
   }
   return (await res.json()) as NeutralNewsResponse;
+}
+
+export interface GeneratedAiImageResponse {
+  imageDataUrl: string;
+  mimeType: string;
+  enhancedPrompt: string;
+  seed: number;
+  width: number;
+  height: number;
+  style: string;
+  aspectRatio: string;
+}
+
+export async function generateRavenAiImage(
+  payload: {
+    prompt: string;
+    style?: string;
+    aspectRatio?: string;
+    seed?: number;
+    enhance?: boolean;
+  },
+  signal?: AbortSignal
+): Promise<GeneratedAiImageResponse> {
+  const apiBase = getRavenApiBase();
+  const res = await fetch(`${apiBase}/api/ai/image`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json() : null;
+  if (!res.ok || !data?.imageDataUrl) {
+    throw new Error(data?.error || 'Obrázek se nepodařilo vygenerovat. Zkuste to znovu.');
+  }
+  return data as GeneratedAiImageResponse;
+}
+
+export async function runRavenAiToolClient(
+  payload: { tool: string; text: string; tone?: string },
+  signal?: AbortSignal
+): Promise<{ output: string; tool: string }> {
+  const apiBase = getRavenApiBase();
+  const res = await fetch(`${apiBase}/api/ai/tool`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json() : null;
+  if (!res.ok || !data?.output) {
+    throw new Error(data?.error || 'Nástroj Raven AI momentálně neodpovídá.');
+  }
+  return data as { output: string; tool: string };
+}
+
+export async function analyzeImageWithRavenAiClient(
+  payload: { imageBase64: string; mimeType: string; question?: string },
+  signal?: AbortSignal
+): Promise<{ reply: string }> {
+  const apiBase = getRavenApiBase();
+  const res = await fetch(`${apiBase}/api/ai/vision`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json() : null;
+  if (!res.ok || !data?.reply) {
+    throw new Error(data?.error || 'Obrázek se nepodařilo analyzovat.');
+  }
+  return data as { reply: string };
+}
+
+export interface RavenServerStatus {
+  ok: boolean;
+  aiChatConfigured: boolean;
+  freeImageGenerator: boolean;
+  newsSourceCount: number;
+  searchProviders: Record<string, boolean>;
+  serverTime: number;
+}
+
+export async function fetchRavenStatusClient(): Promise<RavenServerStatus | null> {
+  const apiBase = getRavenApiBase();
+  try {
+    const res = await fetch(`${apiBase}/api/status`);
+    if (!res.ok) return null;
+    return (await res.json()) as RavenServerStatus;
+  } catch {
+    return null;
+  }
 }

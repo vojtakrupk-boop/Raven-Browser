@@ -48,6 +48,26 @@ const SOURCE_STYLE: Record<string, { label: string; bg: string; fg: string }> = 
   'Sport.cz': { label: 'Sp', bg: 'bg-[#15803D]', fg: 'text-white' },
   'BBC Věda': { label: 'BBC', bg: 'bg-[#111827]', fg: 'text-white' },
   'NASA': { label: 'NS', bg: 'bg-[#0B3D91]', fg: 'text-white' },
+  'Radiožurnál': { label: 'RŽ', bg: 'bg-[#0055A5]', fg: 'text-white' },
+  'Hospodářské noviny': { label: 'HN', bg: 'bg-[#1E3A8A]', fg: 'text-white' },
+  'Lidovky.cz': { label: 'LN', bg: 'bg-[#0F172A]', fg: 'text-white' },
+  'VědaŽivě': { label: 'VŽ', bg: 'bg-[#7C3AED]', fg: 'text-white' },
+  'Dotekománie': { label: 'Dt', bg: 'bg-[#2563EB]', fg: 'text-white' },
+  'Mobilenet': { label: 'Mb', bg: 'bg-[#0891B2]', fg: 'text-white' },
+  'SmartMania': { label: 'SM', bg: 'bg-[#EA580C]', fg: 'text-white' },
+  'AVmania': { label: 'AV', bg: 'bg-[#4F46E5]', fg: 'text-white' },
+  'Ars Technica': { label: 'Ars', bg: 'bg-[#F97316]', fg: 'text-white' },
+  'TechCrunch': { label: 'TC', bg: 'bg-[#16A34A]', fg: 'text-white' },
+  'The Verge': { label: 'TV', bg: 'bg-[#9333EA]', fg: 'text-white' },
+  'The Guardian Věda': { label: 'TG', bg: 'bg-[#052962]', fg: 'text-white' },
+  'Zdopravy.cz': { label: 'Zd', bg: 'bg-[#0284C7]', fg: 'text-white' },
+  'Autoforum': { label: 'AF', bg: 'bg-[#B91C1C]', fg: 'text-white' },
+  'Garáž.cz': { label: 'G', bg: 'bg-[#18181B]', fg: 'text-white' },
+  'iSport.cz': { label: 'iS', bg: 'bg-[#16A34A]', fg: 'text-white' },
+  'Cestujlevně': { label: 'CL', bg: 'bg-[#0D9488]', fg: 'text-white' },
+  'MovieZone': { label: 'MZ', bg: 'bg-[#B45309]', fg: 'text-white' },
+  'Totalfilm': { label: 'TF', bg: 'bg-[#DC2626]', fg: 'text-white' },
+  'Hrej.cz': { label: 'Hr', bg: 'bg-[#4338CA]', fg: 'text-white' },
 };
 
 function SourceBadge({ source }: { source: string }) {
@@ -110,16 +130,19 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
 
   const allowedCats = settings?.newsCategories;
   const blockedSources = settings?.newsBlockedSources;
+  const blockedKeywords = settings?.newsBlockedKeywords;
   const catsKey = (allowedCats || []).join(',');
   const blockedKey = (blockedSources || []).join(',');
+  const keywordsKey = (blockedKeywords || []).join(',');
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    fetchNeutralNewsClient(category, 96, controller.signal, {
+    fetchNeutralNewsClient(category, 120, controller.signal, {
       categories: allowedCats && allowedCats.length > 0 ? allowedCats : undefined,
       excludeSources: blockedSources && blockedSources.length > 0 ? blockedSources : undefined,
+      excludeKeywords: blockedKeywords && blockedKeywords.length > 0 ? blockedKeywords : undefined,
     })
       .then((res) => {
         setItems(res.items);
@@ -131,7 +154,7 @@ export function RavenNewsApp({ settings, onNavigate, onOpenInNewTab }: RavenNews
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [category, refreshTick, catsKey, blockedKey]);
+  }, [category, refreshTick, catsKey, blockedKey, keywordsKey]);
 
   const availableSources = useMemo(() => {
     const counts = new Map<string, number>();
