@@ -19,7 +19,11 @@ export type HomeWidgetId =
   | 'privacy'
   | 'breathing'
   | 'stopwatch'
-  | 'color';
+  | 'color'
+  | 'habits'
+  | 'snippets'
+  | 'password'
+  | 'decision';
 
 export interface HomeWidgetDefinition {
   id: HomeWidgetId;
@@ -174,6 +178,34 @@ export const HOME_WIDGET_REGISTRY: HomeWidgetDefinition[] = [
     id: 'color',
     title: 'Barevná paleta',
     description: 'HEX/RGB převodník, harmonická paleta a kontrast WCAG.',
+    defaultEnabled: false,
+    category: 'tools',
+  },
+  {
+    id: 'habits',
+    title: 'Denní návyky',
+    description: 'Odškrtávání návyků, týdenní přehled a počítadlo série.',
+    defaultEnabled: false,
+    category: 'productivity',
+  },
+  {
+    id: 'snippets',
+    title: 'Rychlé úryvky',
+    description: 'Uložené texty, podpisy a odpovědi ke zkopírování na jedno kliknutí.',
+    defaultEnabled: false,
+    category: 'productivity',
+  },
+  {
+    id: 'password',
+    title: 'Generátor hesel',
+    description: 'Okamžité bezpečné heslo s kopírováním na jedno kliknutí.',
+    defaultEnabled: false,
+    category: 'tools',
+  },
+  {
+    id: 'decision',
+    title: 'Kostka a rozhodovač',
+    description: 'Hod kostkou D6/D20, hod mincí a náhodný výběr z možností.',
     defaultEnabled: false,
     category: 'tools',
   },

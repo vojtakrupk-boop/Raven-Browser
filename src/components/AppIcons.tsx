@@ -332,6 +332,86 @@ export function AppNotesIcon({ className = 'w-6 h-6' }: IconProps) {
   );
 }
 
+export function AppBoardIcon({ className = 'w-6 h-6' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="rvBoardBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7C3AED" />
+          <stop offset="100%" stopColor="#06B6D4" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvBoardBg)" />
+      <path
+        d="M6.5 16.5C8.5 12 10.5 14 12.5 10.5C13.8 8.3 15.8 7.5 17.5 7.5"
+        stroke="#FFFFFF"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="17.2" cy="7.5" r="1.7" fill="#FDE047" />
+      <circle cx="6.8" cy="16.2" r="1.4" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+export function AppMapsIcon({ className = 'w-6 h-6' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="rvMapsBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#059669" />
+          <stop offset="100%" stopColor="#0284C7" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvMapsBg)" />
+      <path
+        d="M12 5.6C9.5 5.6 7.5 7.5 7.5 10C7.5 13.4 12 18.4 12 18.4C12 18.4 16.5 13.4 16.5 10C16.5 7.5 14.5 5.6 12 5.6Z"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
+      />
+      <circle cx="12" cy="9.9" r="2.1" fill="#059669" />
+    </svg>
+  );
+}
+
+export function AppCalcIcon({ className = 'w-6 h-6' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="rvCalcBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1D4ED8" />
+          <stop offset="100%" stopColor="#4F46E5" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvCalcBg)" />
+      <rect x="6" y="5.5" width="12" height="4.2" rx="1.2" fill="#FFFFFF" fillOpacity="0.96" />
+      <circle cx="8" cy="13" r="1.4" fill="#BFDBFE" />
+      <circle cx="12" cy="13" r="1.4" fill="#BFDBFE" />
+      <circle cx="16" cy="13" r="1.4" fill="#FDE047" />
+      <circle cx="8" cy="16.8" r="1.4" fill="#BFDBFE" />
+      <circle cx="12" cy="16.8" r="1.4" fill="#BFDBFE" />
+      <circle cx="16" cy="16.8" r="1.4" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+export function AppClockIcon({ className = 'w-6 h-6' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="rvClockBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="100%" stopColor="#0EA5E9" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.2" fill="url(#rvClockBg)" />
+      <circle cx="12" cy="12" r="5.8" stroke="#FFFFFF" strokeWidth="1.9" />
+      <path d="M12 8.7V12L14.4 13.5" stroke="#7DD3FC" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export type RavenAppIconId =
   | 'search'
   | 'mail'
@@ -347,7 +427,11 @@ export type RavenAppIconId =
   | 'settings'
   | 'extensions'
   | 'focus'
-  | 'notes';
+  | 'notes'
+  | 'board'
+  | 'maps'
+  | 'calc'
+  | 'clock';
 
 export function RavenAppIcon({ id, className = 'w-6 h-6' }: { id: RavenAppIconId; className?: string }) {
   switch (id) {
@@ -381,6 +465,14 @@ export function RavenAppIcon({ id, className = 'w-6 h-6' }: { id: RavenAppIconId
       return <AppFocusIcon className={className} />;
     case 'notes':
       return <AppNotesIcon className={className} />;
+    case 'board':
+      return <AppBoardIcon className={className} />;
+    case 'maps':
+      return <AppMapsIcon className={className} />;
+    case 'calc':
+      return <AppCalcIcon className={className} />;
+    case 'clock':
+      return <AppClockIcon className={className} />;
     default:
       return <AppSearchIcon className={className} />;
   }

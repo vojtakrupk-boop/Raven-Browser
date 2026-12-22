@@ -15,6 +15,10 @@ export const RAVEN_NEWS_URL = 'raven://news';
 export const RAVEN_MAIL_URL = 'raven://mail';
 export const RAVEN_NOTES_URL = 'raven://notes';
 export const RAVEN_FOCUS_URL = 'raven://focus';
+export const RAVEN_BOARD_URL = 'raven://board';
+export const RAVEN_MAPS_URL = 'raven://maps';
+export const RAVEN_CALC_URL = 'raven://calc';
+export const RAVEN_CLOCK_URL = 'raven://clock';
 export const RAVEN_ACCOUNT_URL = 'raven://settings?section=account';
 
 const TRACKING_PARAMS = new Set([
@@ -356,6 +360,10 @@ export function getFriendlyTitleForUrl(url: string): string {
   if (url.startsWith(RAVEN_MAIL_URL)) return 'Gmail';
   if (url.startsWith(RAVEN_NOTES_URL)) return 'Raven Poznámky';
   if (url.startsWith(RAVEN_FOCUS_URL)) return 'Raven Soustředění';
+  if (url.startsWith(RAVEN_BOARD_URL)) return 'Raven Tabule';
+  if (url.startsWith(RAVEN_MAPS_URL)) return 'Raven Mapy';
+  if (url.startsWith(RAVEN_CALC_URL)) return 'Raven Kalkulačka';
+  if (url.startsWith(RAVEN_CLOCK_URL)) return 'Raven Hodiny';
   const searchParsed = parseSearchUrl(url);
   if (searchParsed) {
     return searchParsed.query ? `${searchParsed.query} – Vyhledávání na webu` : 'Vyhledávání na webu';

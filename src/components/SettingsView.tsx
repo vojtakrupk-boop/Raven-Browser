@@ -27,6 +27,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Sun,
   Terminal,
   Trash2,
@@ -57,6 +58,7 @@ import type {
   AiOverviewStyle,
   Bookmark as BookmarkType,
   BrowserSettings,
+  BrowserTab,
   DnsProvider,
   DownloadItem,
   FontScaleOption,
@@ -74,11 +76,13 @@ import type {
 import { formatDomain, normalizeExternalUrl, RAVEN_MAIL_URL, RAVEN_NEWS_URL } from '../core/urlUtils';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { RavenLogo } from './RavenLogo';
+import { SpecialSettingsSection } from './SpecialSettingsSection';
 import { WallpaperLibraryModal } from './WallpaperLibraryModal';
 
 interface SettingsViewProps {
   activeSection: SettingsSection;
   settings: BrowserSettings;
+  tabs?: BrowserTab[];
   bookmarks: BookmarkType[];
   history: HistoryRecord[];
   downloads: DownloadItem[];
@@ -108,6 +112,8 @@ interface SettingsViewProps {
   onExportFullProfile?: () => void;
   onImportFullProfile?: (rawJson: string) => boolean;
   onResetAllSettings?: () => void;
+  onTriggerPanicShield?: () => void;
+  onExportDiagnostics?: () => void;
 }
 
 const SECTIONS: Array<{ id: SettingsSection; label: string; icon: typeof Palette }> = [
@@ -115,6 +121,7 @@ const SECTIONS: Array<{ id: SettingsSection; label: string; icon: typeof Palette
   { id: 'appearance', label: 'Vzhled a tapety', icon: Palette },
   { id: 'search', label: 'Vyhledávání a AI', icon: Search },
   { id: 'home', label: 'Domovská stránka', icon: Home },
+  { id: 'special', label: 'Speciální funkce', icon: Sparkles },
   { id: 'news', label: 'Zprávy a obsah', icon: Newspaper },
   { id: 'extensions', label: 'Rozšíření', icon: Puzzle },
   { id: 'bookmarks', label: 'Záložky', icon: Bookmark },
@@ -324,6 +331,7 @@ function ToggleRow({
 export function SettingsView({
   activeSection,
   settings,
+  tabs = [],
   bookmarks,
   history,
   downloads,
@@ -353,6 +361,8 @@ export function SettingsView({
   onExportFullProfile,
   onImportFullProfile,
   onResetAllSettings,
+  onTriggerPanicShield,
+  onExportDiagnostics,
 }: SettingsViewProps) {
   const desktop = getDesktopBridge();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -1238,19 +1248,28 @@ export function SettingsView({
               <div className="mt-6 p-6 rounded-xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] divide-y divide-[#E8EAED] dark:divide-[#3C4043]">
                 <div className="pb-4">
                   <label htmlFor="startup-select" className="block text-sm font-semibold mb-1.5">
-                    Otevřít v nové kartě
+                    Po spuštění a restartu
                   </label>
                   <select
                     id="startup-select"
-                    value={settings.startupBehavior || 'home'}
+                    value={settings.startupBehavior || 'restore-last'}
                     onChange={(e) =>
                       onUpdateSettings({ startupBehavior: e.target.value as StartupBehavior })
                     }
                     className="w-full h-10 px-3 rounded-lg bg-[#F8F9FA] dark:bg-[#202124] border border-[#DADCE0] dark:border-[#3C4043] text-sm focus:outline-none focus:border-[#1A73E8] dark:focus:border-[#8AB4F8]"
                   >
-                    <option value="home">Domovská stránka Raven</option>
-                    <option value="raven-ai">Raven AI chat</option>
+                    <option value="restore-last">Pokračovat, kde jste skončili (obnovit panely)</option>
+                    <option value="home">Otevřít domovskou stránku Raven</option>
+                    <option value="specific-pages">Otevřít konkrétní stránky (upravit ve Speciálních)</option>
+                    <option value="raven-ai">Otevřít přímo Raven AI chat</option>
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSection('special')}
+                    className="mt-2 text-xs font-medium text-[#1A73E8] dark:text-[#8AB4F8] hover:underline cursor-pointer"
+                  >
+                    Další volby spuštění a speciální funkce →
+                  </button>
                 </div>
 
                 <ToggleRow
@@ -1326,6 +1345,20 @@ export function SettingsView({
                 </div>
               </div>
             </section>
+          )}
+
+          {/* SECTION: SPECIAL FEATURES & STARTUP */}
+          {activeSection === 'special' && (
+            <SpecialSettingsSection
+              settings={settings}
+              privacyStats={privacyStats}
+              tabs={tabs}
+              bookmarksCount={bookmarks.length}
+              historyCount={history.length}
+              onUpdateSettings={onUpdateSettings}
+              onTriggerPanicShield={onTriggerPanicShield}
+              onExportDiagnostics={onExportDiagnostics}
+            />
           )}
 
           {/* SECTION: NEWS CUSTOMIZATION */}

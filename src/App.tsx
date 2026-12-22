@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { motion } from 'motion/react';
 import { RavenAiApp } from './components/apps/RavenAiApp';
+import { RavenBoardApp } from './components/apps/RavenBoardApp';
+import { RavenCalcApp } from './components/apps/RavenCalcApp';
 import { RavenCalendarApp } from './components/apps/RavenCalendarApp';
+import { RavenClockApp } from './components/apps/RavenClockApp';
 import { RavenDriveApp } from './components/apps/RavenDriveApp';
 import { RavenFocusApp } from './components/apps/RavenFocusApp';
 import { RavenMailApp } from './components/apps/RavenMailApp';
+import { RavenMapsApp } from './components/apps/RavenMapsApp';
 import { RavenNewsApp } from './components/apps/RavenNewsApp';
 import { RavenNotesApp } from './components/apps/RavenNotesApp';
 import { RavenTranslateApp } from './components/apps/RavenTranslateApp';
@@ -60,7 +64,7 @@ import {
   getCurrentEntry,
   goBackInTab,
   goForwardInTab,
-  hydrateBrowserState,
+  hydrateBrowserStateDetailed,
   localStorageAdapter,
   navigateTabInState,
   openNewTabInState,
@@ -71,6 +75,13 @@ import {
   toggleReadingListItem,
   updateTabTitle,
 } from './core/browserStore';
+import {
+  estimateLocalStorageUsageKb,
+  getBlueLightOverlayOpacity,
+  resolveStartupTabs,
+  sanitizeRestorableTabs,
+  sanitizeStartupUrls,
+} from './core/startupSession';
 import { getDesktopBridge } from './core/desktopBridge';
 import {
   downloadDesktopArchitectureBlueprint,
@@ -90,11 +101,15 @@ import {
   parseSearchUrl,
   parseSettingsSection,
   RAVEN_AI_URL,
+  RAVEN_BOARD_URL,
+  RAVEN_CALC_URL,
   RAVEN_CALENDAR_URL,
+  RAVEN_CLOCK_URL,
   RAVEN_DRIVE_URL,
   RAVEN_FOCUS_URL,
   RAVEN_HOME_URL,
   RAVEN_MAIL_URL,
+  RAVEN_MAPS_URL,
   RAVEN_NEWS_URL,
   RAVEN_NOTES_URL,
   RAVEN_SETTINGS_URL,
@@ -107,6 +122,7 @@ const VALID_SETTINGS_SECTIONS = new Set<SettingsSection>([
   'appearance',
   'search',
   'home',
+  'special',
   'news',
   'extensions',
   'bookmarks',
@@ -138,13 +154,18 @@ function extractLaunchOpenUrl(): string | null {
 
 export default function App() {
   const desktop = getDesktopBridge();
+  const initialHydrationRef = useRef<{ restoredSession: boolean; tabCount: number } | null>(null);
   const [state, setState] = useState<BrowserState>(() => {
-    const initial = hydrateBrowserState(localStorageAdapter);
+    const detailed = hydrateBrowserStateDetailed(localStorageAdapter);
     const launchUrl = extractLaunchOpenUrl();
+    initialHydrationRef.current = {
+      restoredSession: detailed.restoredSession && !launchUrl,
+      tabCount: detailed.state.tabs.length,
+    };
     if (launchUrl) {
-      return navigateTabInState(initial, initial.activeTabId, launchUrl);
+      return navigateTabInState(detailed.state, detailed.state.activeTabId, launchUrl);
     }
-    return initial;
+    return detailed.state;
   });
   const [chromeOverlayOpen, setChromeOverlayOpen] = useState(false);
   const [closedTabs, setClosedTabs] = useState<Array<{ url: string; title: string }>>([]);
@@ -156,6 +177,8 @@ export default function App() {
   const [tabSearchQuery, setTabSearchQuery] = useState('');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [commandPaletteTab, setCommandPaletteTab] = useState<'actions' | 'shortcuts'>('actions');
+  const [panicShieldOpen, setPanicShieldOpen] = useState(false);
+  const [pendingCloseOthersTabId, setPendingCloseOthersTabId] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [hasGmailToken, setHasGmailToken] = useState(false);
@@ -174,6 +197,26 @@ export default function App() {
   const lastPushedHistoryIdRef = useRef<string | null>(null);
   const lastBookmarksSigRef = useRef<string>('');
   const syncTimerRef = useRef<number | null>(null);
+
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const info = initialHydrationRef.current;
+    if (info?.restoredSession) {
+      pushToast({
+        title: `Relace obnovena (${info.tabCount} ${info.tabCount === 1 ? 'panel' : info.tabCount < 5 ? 'panely' : 'panelů'})`,
+        description: 'Pokračujete přesně tam, kde jste skončili.',
+        kind: 'info',
+        durationMs: 3200,
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onQuota = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
 
   const markOnboardingDone = () => {
     setOnboardingDismissed(true);
@@ -431,39 +474,58 @@ export default function App() {
       .then((saved) => {
         if (!saved || typeof saved !== 'object') return;
         const parsed = saved as Partial<BrowserState>;
-        setState((prev) => ({
-          ...prev,
-          favorites:
-            Array.isArray(parsed.favorites) && parsed.favorites.length > 0
-              ? parsed.favorites
-              : prev.favorites,
-          bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : prev.bookmarks,
-          history: Array.isArray(parsed.history) ? parsed.history : prev.history,
-          downloads: Array.isArray(parsed.downloads) ? parsed.downloads : prev.downloads,
-          settings: parsed.settings
+        setState((prev) => {
+          const nextSettings = parsed.settings
             ? {
                 ...prev.settings,
                 ...parsed.settings,
+                startupUrls: sanitizeStartupUrls(parsed.settings.startupUrls),
                 permissions: {
                   ...prev.settings.permissions,
                   ...(parsed.settings.permissions || {}),
                 },
               }
-            : prev.settings,
-          privacyStats: parsed.privacyStats
-            ? { ...prev.privacyStats, ...parsed.privacyStats }
-            : prev.privacyStats,
-        }));
+            : prev.settings;
+          const startup = resolveStartupTabs({
+            startupBehavior: nextSettings.startupBehavior || 'restore-last',
+            homeUrl: nextSettings.homeUrl,
+            startupUrls: nextSettings.startupUrls,
+            restorePinnedTabsAlways: nextSettings.restorePinnedTabsAlways !== false,
+            savedTabs: parsed.tabs,
+            savedActiveTabId: parsed.activeTabId,
+          });
+          return {
+            ...prev,
+            tabs: Array.isArray(parsed.tabs) && parsed.tabs.length > 0 ? startup.tabs : prev.tabs,
+            activeTabId: Array.isArray(parsed.tabs) && parsed.tabs.length > 0 ? startup.activeTabId : prev.activeTabId,
+            favorites:
+              Array.isArray(parsed.favorites) && parsed.favorites.length > 0
+                ? parsed.favorites
+                : prev.favorites,
+            readingList: Array.isArray(parsed.readingList) ? parsed.readingList : prev.readingList,
+            bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : prev.bookmarks,
+            history: Array.isArray(parsed.history) ? parsed.history : prev.history,
+            downloads: Array.isArray(parsed.downloads) ? parsed.downloads : prev.downloads,
+            settings: nextSettings,
+            privacyStats: parsed.privacyStats
+              ? { ...prev.privacyStats, ...parsed.privacyStats }
+              : prev.privacyStats,
+          };
+        });
       })
       .catch(() => {});
   }, [desktop]);
 
-  // Persist user preferences, favorites, bookmarks, history, downloads (localStorage + Electron userData)
+  // Persist user preferences, open tabs (non-anonymous), favorites, bookmarks, history, downloads
   useEffect(() => {
     localStorageAdapter.save(state);
     if (desktop) {
+      const { tabs: restorableTabs, activeTabId: restorableActiveTabId } =
+        sanitizeRestorableTabs(state.tabs, state.activeTabId);
       desktop
         .savePersistedState({
+          tabs: restorableTabs,
+          activeTabId: restorableActiveTabId,
           favorites: state.favorites,
           bookmarks: state.bookmarks,
           readingList: state.readingList || [],
@@ -476,6 +538,8 @@ export default function App() {
     }
   }, [
     desktop,
+    state.tabs,
+    state.activeTabId,
     state.favorites,
     state.bookmarks,
     state.readingList,
@@ -635,10 +699,18 @@ export default function App() {
         }
         return;
       }
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        if (state.settings.panicShieldEnabled !== false) {
+          setPanicShieldOpen((v) => !v);
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         setFindBarOpen(false);
         setTabSearchOpen(false);
         setCommandPaletteOpen(false);
+        setPendingCloseOthersTabId(null);
         return;
       }
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -739,7 +811,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, []);
+  }, [state.settings.panicShieldEnabled]);
 
   const security = useMemo(
     () => analyzeUrlSecurity(currentEntry.url, state.settings.phishingProtection),
@@ -830,6 +902,13 @@ export default function App() {
           : prev.settings.homeUrl || RAVEN_HOME_URL;
       return openNewTabInState(prev, isAnonymous ? RAVEN_HOME_URL : startupUrl, { isAnonymous });
     });
+    if (state.settings.autoFocusOmniboxOnNewTab) {
+      window.setTimeout(() => {
+        const input = document.querySelector<HTMLInputElement>('input[aria-label="Adresní řádek"]');
+        input?.focus();
+        input?.select();
+      }, 40);
+    }
   };
 
   const handleGoBack = () => {
@@ -1046,6 +1125,42 @@ export default function App() {
     }
   };
 
+  const handleExportDiagnostics = () => {
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      product: 'Raven Browser',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+      storageUsageKb: estimateLocalStorageUsageKb(),
+      tabsCount: state.tabs.length,
+      pinnedTabsCount: state.tabs.filter((t) => t.pinned).length,
+      bookmarksCount: state.bookmarks.length,
+      historyCount: state.history.length,
+      downloadsCount: state.downloads.length,
+      startupBehavior: state.settings.startupBehavior || 'restore-last',
+      privacyStats: state.privacyStats,
+      settingsFlags: {
+        theme: state.settings.theme,
+        blockAds: state.settings.blockAds !== false,
+        adBlockMode: state.settings.adBlockMode || 'standard',
+        blockTrackers: state.settings.blockTrackers,
+        httpsOnly: state.settings.httpsOnly !== false,
+        memorySaver: Boolean(state.settings.memorySaver),
+        blueLightFilter: state.settings.blueLightFilter ?? 0,
+        highContrast: Boolean(state.settings.highContrast),
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `raven-diagnostika-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    pushToast({ title: 'Diagnostika exportována', description: a.download, kind: 'success', durationMs: 2500 });
+  };
+
   const handleTriggerDownloadSpec = () => {
     const dl = downloadDesktopArchitectureBlueprint();
     setState((prev) => addDownloadRecord(prev, dl));
@@ -1161,6 +1276,29 @@ export default function App() {
       )}
       {/* Main Full-Width Chrome Window: Tab Strip + Toolbar + Viewport + Optional Right Side Panel */}
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        {mapsQuotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
+        <div
+          className={
+            state.settings.focusDimInactive
+              ? 'opacity-55 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200'
+              : undefined
+          }
+        >
         <BrowserChrome
           tabs={state.tabs}
           activeTab={activeTab}
@@ -1200,7 +1338,14 @@ export default function App() {
           onTogglePinTab={(tabId) => setState((prev) => togglePinTabInState(prev, tabId))}
           onToggleMuteTab={(tabId) => setState((prev) => toggleMuteTabInState(prev, tabId))}
           onDuplicateTab={(tabId) => setState((prev) => duplicateTabInState(prev, tabId))}
-          onCloseOtherTabs={(tabId) => setState((prev) => closeOtherTabsInState(prev, tabId))}
+          onCloseOtherTabs={(tabId) => {
+            const closableCount = state.tabs.filter((t) => t.id !== tabId && !t.pinned).length;
+            if (state.settings.confirmCloseMultipleTabs && closableCount >= 2) {
+              setPendingCloseOthersTabId(tabId);
+            } else {
+              setState((prev) => closeOtherTabsInState(prev, tabId));
+            }
+          }}
           onToggleFindBar={() => setFindBarOpen((v) => !v)}
           onToggleTabSearch={() => {
             setTabSearchOpen((v) => !v);
@@ -1217,6 +1362,7 @@ export default function App() {
           }}
           isDark={isDarkTheme}
         />
+        </div>
 
         {/* Find-in-Page Bar (Ctrl+F) */}
         {findBarOpen && (
@@ -1256,6 +1402,12 @@ export default function App() {
           </div>
         )}
 
+        {state.settings.showReadingProgressBar !== false && (
+          <div
+            aria-hidden="true"
+            className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#1A73E8] via-sky-400 to-indigo-500 opacity-70"
+          />
+        )}
         <div className="flex-1 min-h-0 flex overflow-hidden">
           <motion.div
             key={viewAnimKey}
@@ -1263,7 +1415,10 @@ export default function App() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
             className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
-            style={zoomScale !== 1 ? { zoom: zoomScale } : undefined}
+            style={{
+              ...(zoomScale !== 1 ? { zoom: zoomScale } : {}),
+              ...(state.settings.highContrast ? { filter: 'contrast(1.16) saturate(1.06)' } : {}),
+            }}
           >
             {currentEntry.url === RAVEN_HOME_URL ? (
               <HomeView
@@ -1352,10 +1507,27 @@ export default function App() {
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 <RavenFocusApp />
               </div>
+            ) : currentEntry.url.startsWith(RAVEN_BOARD_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenBoardApp onRecordDownload={handleRecordCustomDownload} />
+              </div>
+            ) : currentEntry.url.startsWith(RAVEN_MAPS_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenMapsApp />
+              </div>
+            ) : currentEntry.url.startsWith(RAVEN_CALC_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenCalcApp />
+              </div>
+            ) : currentEntry.url.startsWith(RAVEN_CLOCK_URL) ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <RavenClockApp />
+              </div>
             ) : settingsRawSection !== null ? (
               <SettingsView
                 activeSection={settingsSection}
                 settings={state.settings}
+                tabs={state.tabs}
                 bookmarks={state.bookmarks}
                 history={state.history}
                 downloads={state.downloads}
@@ -1385,6 +1557,8 @@ export default function App() {
                 onExportFullProfile={handleExportFullProfile}
                 onImportFullProfile={handleImportFullProfile}
                 onResetAllSettings={handleResetAllSettings}
+                onTriggerPanicShield={() => setPanicShieldOpen(true)}
+                onExportDiagnostics={handleExportDiagnostics}
               />
             ) : shouldUseNativeChromiumView ? (
               <NativeWebViewport
@@ -1536,6 +1710,82 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* Confirm Close Other Tabs Modal */}
+      {pendingCloseOthersTabId && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          onClick={() => setPendingCloseOthersTabId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Potvrzení zavření panelů"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#292A2D] border border-[#DADCE0] dark:border-[#3C4043] p-5 shadow-2xl text-[#202124] dark:text-[#E8EAED]"
+          >
+            <h3 className="text-base font-semibold">Zavřít ostatní panely?</h3>
+            <p className="mt-1.5 text-xs text-[#5F6368] dark:text-[#9AA0A6]">
+              Chystáte se zavřít více neřazených panelů najednou. Připnuté panely zůstanou otevřené.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingCloseOthersTabId(null)}
+                className="h-8 px-3.5 rounded-lg border border-[#DADCE0] dark:border-[#3C4043] text-xs font-medium cursor-pointer"
+              >
+                Zrušit
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = pendingCloseOthersTabId;
+                  setPendingCloseOthersTabId(null);
+                  setState((prev) => closeOtherTabsInState(prev, id));
+                }}
+                className="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Zavřít ostatní
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Blue Light Night Filter Overlay */}
+      {getBlueLightOverlayOpacity(state.settings.blueLightFilter) > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[9990] mix-blend-multiply transition-opacity duration-200"
+          style={{
+            backgroundColor: `rgba(255, 168, 56, ${getBlueLightOverlayOpacity(state.settings.blueLightFilter)})`,
+          }}
+        />
+      )}
+
+      {/* Panic Shield Privacy Lock Overlay (Alt+Shift+H) */}
+      {panicShieldOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Štít soukromí Raven"
+          className="fixed inset-0 z-[9995] flex flex-col items-center justify-center bg-[#181A1F] text-[#E8EAED] p-6"
+        >
+          <div className="max-w-sm text-center space-y-4">
+            <div className="text-xl font-semibold tracking-tight">Raven — Soukromý zámek</div>
+            <p className="text-xs text-[#9AA0A6] leading-relaxed">
+              Obrazovka je dočasně skrytá. Všechny vaše panely, záložky i rozpracovaná práce zůstaly zachovány.
+            </p>
+            <button
+              type="button"
+              onClick={() => setPanicShieldOpen(false)}
+              className="h-10 px-5 rounded-full bg-[#1A73E8] hover:bg-[#1765CC] text-white text-xs font-semibold cursor-pointer"
+            >
+              Odemknout prohlížeč (nebo Alt + Shift + H)
+            </button>
+          </div>
+        </div>
+      )}
+
       <ToastStack />
     </div>
   );

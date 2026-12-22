@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowUp,
+  BookmarkPlus,
   Check,
   Code2,
   Copy,
@@ -49,6 +50,7 @@ import {
   generateSecurePassword,
   parseUnixTimestamp,
 } from '../../core/smartTools';
+import { createNote, loadNotes, saveNotes } from '../../core/notesStore';
 import { pushToast, triggerAnimatedDownloadToast } from '../../core/toastBus';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { RavenLogo } from '../RavenLogo';
@@ -1041,39 +1043,63 @@ export function RavenAiApp({ initialQuery, currentPageUrl, onRecordDownload, onG
                                         )}
                                         {copiedId === msg.id ? 'Zkopírováno' : 'Kopírovat'}
                                       </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => void speakText(msg.id, msg.text)}
-                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] transition cursor-pointer ${
-                                          speakingId === msg.id
-                                            ? 'bg-[#E8F0FE] dark:bg-[#8AB4F8]/20 text-[#1A73E8] dark:text-[#8AB4F8]'
-                                            : 'text-[#5F6368] hover:bg-[#F0F4F9] dark:text-[#9AA0A6] dark:hover:bg-[#303134]'
-                                        }`}
-                                      >
-                                        <Volume2 className="w-3.5 h-3.5" />
-                                        {speakingId === msg.id ? 'Zastavit' : 'Přečíst'}
-                                      </button>
-                                      {isLastAssistant && !msg.imageId && !sending && (
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            const lastUser = [...activeSession.messages]
-                                              .reverse()
-                                              .find((m) => m.role === 'user');
-                                            if (lastUser) void sendMessage(lastUser.text, true);
-                                          }}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] text-[#5F6368] hover:bg-[#F0F4F9] dark:text-[#9AA0A6] dark:hover:bg-[#303134] transition cursor-pointer"
+                                          onClick={() => void speakText(msg.id, msg.text)}
+                                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] transition cursor-pointer ${
+                                            speakingId === msg.id
+                                              ? 'bg-[#E8F0FE] dark:bg-[#8AB4F8]/20 text-[#1A73E8] dark:text-[#8AB4F8]'
+                                              : 'text-[#5F6368] hover:bg-[#F0F4F9] dark:text-[#9AA0A6] dark:hover:bg-[#303134]'
+                                          }`}
                                         >
-                                          <RotateCcw className="w-3.5 h-3.5" />
-                                          Znovu
+                                          <Volume2 className="w-3.5 h-3.5" />
+                                          {speakingId === msg.id ? 'Zastavit' : 'Přečíst'}
                                         </button>
-                                      )}
-                                      <span className="ml-1 text-[10.5px] text-[#9AA0A6] font-mono-tabular">
-                                        {formatTimeHm(msg.createdAt)}
-                                      </span>
+                                        {!msg.imageId && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const notes = loadNotes();
+                                              const note = createNote({
+                                                title: activeSession.title !== 'Nová konverzace' ? activeSession.title : 'Odpověď z Raven AI',
+                                                content: msg.text,
+                                                color: 'blue',
+                                                tags: ['ai'],
+                                              });
+                                              saveNotes([note, ...notes]);
+                                              pushToast({
+                                                title: 'Uloženo do Raven Poznámek',
+                                                kind: 'success',
+                                                durationMs: 2200,
+                                              });
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] text-[#5F6368] hover:bg-[#F0F4F9] dark:text-[#9AA0A6] dark:hover:bg-[#303134] transition cursor-pointer"
+                                          >
+                                            <BookmarkPlus className="w-3.5 h-3.5" />
+                                            Do poznámek
+                                          </button>
+                                        )}
+                                        {isLastAssistant && !msg.imageId && !sending && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const lastUser = [...activeSession.messages]
+                                                .reverse()
+                                                .find((m) => m.role === 'user');
+                                              if (lastUser) void sendMessage(lastUser.text, true);
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] text-[#5F6368] hover:bg-[#F0F4F9] dark:text-[#9AA0A6] dark:hover:bg-[#303134] transition cursor-pointer"
+                                          >
+                                            <RotateCcw className="w-3.5 h-3.5" />
+                                            Znovu
+                                          </button>
+                                        )}
+                                        <span className="ml-1 text-[10.5px] text-[#9AA0A6] font-mono-tabular">
+                                          {formatTimeHm(msg.createdAt)}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
                               )}
                             </motion.div>
                           );
@@ -1123,6 +1149,27 @@ export function RavenAiApp({ initialQuery, currentPageUrl, onRecordDownload, onG
 
               {/* Composer */}
               <div className="px-4 sm:px-8 pb-5 pt-2">
+                {!sending && (
+                  <div className="max-w-[760px] mx-auto mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                    {[
+                      { label: 'Shrnout', text: 'Shrň stručně v bodech: ' },
+                      { label: 'Opravit češtinu', text: 'Oprav pravopis a stylistiku tohoto textu:\n' },
+                      { label: 'Napsat e-mail', text: 'Napiš zdvořilý a stručný e-mail: ' },
+                      { label: 'Vysvětlit jednoduše', text: 'Vysvětli jednoduše jako pro začátečníka: ' },
+                      { label: 'Napsat kód', text: 'Napiš čistý a krátký kód pro: ' },
+                      { label: 'Obrázek', text: '/obrazek ' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setInput(preset.text)}
+                        className="px-2.5 py-1 rounded-full bg-[#F0F4F9] hover:bg-[#E1E7F0] dark:bg-[#282A2C] dark:hover:bg-[#333537] text-[11.5px] text-[#444746] dark:text-[#BDC1C6] whitespace-nowrap shrink-0 transition cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();

@@ -20,13 +20,17 @@ import { loadTabSessions, type TabSession } from '../core/tabSessionsStore';
 import {
   formatDomain,
   RAVEN_AI_URL,
+  RAVEN_BOARD_URL,
   RAVEN_BOOKMARKS_URL,
+  RAVEN_CALC_URL,
   RAVEN_CALENDAR_URL,
+  RAVEN_CLOCK_URL,
   RAVEN_DOWNLOADS_URL,
   RAVEN_DRIVE_URL,
   RAVEN_FOCUS_URL,
   RAVEN_HISTORY_URL,
   RAVEN_HOME_URL,
+  RAVEN_MAPS_URL,
   RAVEN_NEWS_URL,
   RAVEN_NOTES_URL,
   RAVEN_PRIVACY_URL,
@@ -87,6 +91,7 @@ const SHORTCUT_LIST: Array<{ keys: string; desc: string }> = [
   { keys: 'Ctrl + Shift + S', desc: 'Zobrazit nebo skrýt postranní panel' },
   { keys: 'Ctrl + Shift + I', desc: 'Otevřít Raven AI' },
   { keys: 'Ctrl + / − / 0', desc: 'Zvětšit, zmenšit nebo obnovit přiblížení stránky' },
+  { keys: 'Alt + Shift + H', desc: 'Rychlý štít soukromí (okamžitě zakrýt obrazovku)' },
   { keys: 'F11', desc: 'Režim celé obrazovky' },
 ];
 
@@ -218,6 +223,10 @@ export function CommandPalette({
       { id: 'app-ai', group: 'Aplikace Raven', title: 'Raven AI', subtitle: 'Chat, generátor obrázků, nástroje', shortcut: 'Ctrl+Shift+I', icon: <SiteFavicon url={RAVEN_AI_URL} size={18} />, run: () => onNavigate(RAVEN_AI_URL, 'Raven AI') },
       { id: 'app-notes', group: 'Aplikace Raven', title: 'Raven Poznámky', subtitle: 'Šablony, štítky a export .md', icon: <SiteFavicon url={RAVEN_NOTES_URL} size={18} />, run: () => onNavigate(RAVEN_NOTES_URL, 'Raven Poznámky') },
       { id: 'app-focus', group: 'Aplikace Raven', title: 'Raven Soustředění & Zvuky', subtitle: 'Pomodoro + déšť a bílý šum offline', icon: <SiteFavicon url={RAVEN_FOCUS_URL} size={18} />, run: () => onNavigate(RAVEN_FOCUS_URL, 'Raven Soustředění') },
+      { id: 'app-board', group: 'Aplikace Raven', title: 'Raven Tabule (Kreslení)', subtitle: 'Skicář, tvary, export PNG offline', icon: <SiteFavicon url={RAVEN_BOARD_URL} size={18} />, run: () => onNavigate(RAVEN_BOARD_URL, 'Raven Tabule') },
+      { id: 'app-maps', group: 'Aplikace Raven', title: 'Raven Mapy', subtitle: 'Vyhledávání míst, trasy a okolí', icon: <SiteFavicon url={RAVEN_MAPS_URL} size={18} />, run: () => onNavigate(RAVEN_MAPS_URL, 'Raven Mapy') },
+      { id: 'app-calc', group: 'Aplikace Raven', title: 'Raven Kalkulačka Pro', subtitle: 'Vědecká, jednotky, DPH a splátky', icon: <SiteFavicon url={RAVEN_CALC_URL} size={18} />, run: () => onNavigate(RAVEN_CALC_URL, 'Raven Kalkulačka') },
+      { id: 'app-clock', group: 'Aplikace Raven', title: 'Raven Hodiny', subtitle: 'Světový čas, časovač a stopky', icon: <SiteFavicon url={RAVEN_CLOCK_URL} size={18} />, run: () => onNavigate(RAVEN_CLOCK_URL, 'Raven Hodiny') },
       { id: 'app-weather', group: 'Aplikace Raven', title: 'Raven Počasí', subtitle: 'Předpověď a teplota', icon: <SiteFavicon url={RAVEN_WEATHER_URL} size={18} />, run: () => onNavigate(RAVEN_WEATHER_URL, 'Počasí') },
       { id: 'app-translate', group: 'Aplikace Raven', title: 'Raven Překladač', subtitle: 'Překlad s hlasy pro 22 jazyků', icon: <SiteFavicon url={RAVEN_TRANSLATE_URL} size={18} />, run: () => onNavigate(RAVEN_TRANSLATE_URL, 'Překladač') },
       { id: 'app-calendar', group: 'Aplikace Raven', title: 'Raven Kalendář', icon: <SiteFavicon url={RAVEN_CALENDAR_URL} size={18} />, run: () => onNavigate(RAVEN_CALENDAR_URL, 'Kalendář') },
@@ -227,6 +236,7 @@ export function CommandPalette({
       { id: 'app-hist', group: 'Aplikace Raven', title: 'Historie', shortcut: 'Ctrl+H', icon: <SiteFavicon url={RAVEN_HISTORY_URL} size={18} />, run: () => onNavigate(RAVEN_HISTORY_URL) },
       { id: 'app-dl', group: 'Aplikace Raven', title: 'Stahování', shortcut: 'Ctrl+J', icon: <SiteFavicon url={RAVEN_DOWNLOADS_URL} size={18} />, run: () => onNavigate(RAVEN_DOWNLOADS_URL) },
       { id: 'app-priv', group: 'Aplikace Raven', title: 'Soukromí a blokování reklam', icon: <SiteFavicon url={RAVEN_PRIVACY_URL} size={18} />, run: () => onNavigate(RAVEN_PRIVACY_URL) },
+      { id: 'app-special', group: 'Aplikace Raven', title: 'Speciální funkce a po spuštění', subtitle: 'Obnovení relace, filtr očí, diagnostika', icon: <Sparkles className="w-4 h-4 text-[#1A73E8] dark:text-[#8AB4F8]" />, run: () => onNavigate('raven://settings?section=special', 'Speciální funkce') },
       { id: 'app-set', group: 'Aplikace Raven', title: 'Nastavení Raven', icon: <SiteFavicon url={RAVEN_SETTINGS_URL} size={18} />, run: () => onNavigate(RAVEN_SETTINGS_URL) },
     ];
 

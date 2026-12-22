@@ -904,6 +904,9 @@ export async function streamRavenAiChat(
   }
 
   if (!accumulated.trim()) {
+    if (signal?.aborted) {
+      throw new DOMException('Zrušeno uživatelem', 'AbortError');
+    }
     const fallback = await callRavenAiChat(messages, mode);
     onDelta(fallback.reply);
     return fallback.reply;

@@ -6,11 +6,15 @@ import {
 } from 'lucide-react';
 import {
   RAVEN_AI_URL,
+  RAVEN_BOARD_URL,
   RAVEN_BOOKMARKS_URL,
+  RAVEN_CALC_URL,
+  RAVEN_CLOCK_URL,
   RAVEN_DOWNLOADS_URL,
   RAVEN_FOCUS_URL,
   RAVEN_HISTORY_URL,
   RAVEN_HOME_URL,
+  RAVEN_MAPS_URL,
   RAVEN_NEWS_URL,
   RAVEN_NOTES_URL,
   RAVEN_SETTINGS_URL,
@@ -44,6 +48,10 @@ export function AppSidebar({
   const isTranslate = currentUrl.startsWith(RAVEN_TRANSLATE_URL);
   const isNotes = currentUrl.startsWith(RAVEN_NOTES_URL);
   const isFocus = currentUrl.startsWith(RAVEN_FOCUS_URL);
+  const isBoard = currentUrl.startsWith(RAVEN_BOARD_URL);
+  const isMaps = currentUrl.startsWith(RAVEN_MAPS_URL);
+  const isCalc = currentUrl.startsWith(RAVEN_CALC_URL);
+  const isClock = currentUrl.startsWith(RAVEN_CLOCK_URL);
   const isHistory = currentUrl.includes('section=history');
   const isBookmarks = currentUrl.includes('section=bookmarks');
   const isDownloads = currentUrl.includes('section=downloads');
@@ -64,10 +72,14 @@ export function AppSidebar({
   }> = [
     { id: 'ai', label: 'Raven AI', iconId: 'ai', active: isAi, onClick: () => onNavigate(RAVEN_AI_URL, 'Raven AI') },
     { id: 'news', label: 'Zprávy', iconId: 'news', active: isNews, onClick: () => onNavigate(RAVEN_NEWS_URL, 'Zprávy') },
+    { id: 'maps', label: 'Mapy', iconId: 'maps', active: isMaps, onClick: () => onNavigate(RAVEN_MAPS_URL, 'Raven Mapy') },
     { id: 'weather', label: 'Počasí', iconId: 'weather', active: isWeather, onClick: () => onNavigate(RAVEN_WEATHER_URL, 'Počasí') },
     { id: 'translate', label: 'Překladač', iconId: 'translate', active: isTranslate, onClick: () => onNavigate(RAVEN_TRANSLATE_URL, 'Překladač') },
     { id: 'notes', label: 'Poznámky', iconId: 'notes', active: isNotes, onClick: () => onNavigate(RAVEN_NOTES_URL, 'Poznámky') },
     { id: 'focus', label: 'Soustředění', iconId: 'focus', active: isFocus, onClick: () => onNavigate(RAVEN_FOCUS_URL, 'Soustředění') },
+    { id: 'board', label: 'Tabule', iconId: 'board', active: isBoard, onClick: () => onNavigate(RAVEN_BOARD_URL, 'Raven Tabule') },
+    { id: 'calc', label: 'Kalkulačka', iconId: 'calc', active: isCalc, onClick: () => onNavigate(RAVEN_CALC_URL, 'Raven Kalkulačka') },
+    { id: 'clock', label: 'Hodiny', iconId: 'clock', active: isClock, onClick: () => onNavigate(RAVEN_CLOCK_URL, 'Raven Hodiny') },
     { id: 'bookmarks', label: 'Záložky', iconId: 'bookmarks', active: isBookmarks, onClick: () => onNavigate(RAVEN_BOOKMARKS_URL) },
     { id: 'history', label: 'Historie', iconId: 'history', active: isHistory, onClick: () => onNavigate(RAVEN_HISTORY_URL) },
     { id: 'downloads', label: 'Stahování', iconId: 'downloads', active: isDownloads, onClick: () => onNavigate(RAVEN_DOWNLOADS_URL) },

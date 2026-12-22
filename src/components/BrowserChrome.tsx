@@ -437,6 +437,14 @@ export function BrowserChrome({
                     <RavenAppIcon id="notes" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.startsWith('raven://focus') ? (
                     <RavenAppIcon id="focus" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://board') ? (
+                    <RavenAppIcon id="board" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://maps') ? (
+                    <RavenAppIcon id="maps" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://calc') ? (
+                    <RavenAppIcon id="calc" className="w-3.5 h-3.5 shrink-0" />
+                  ) : entry.url.startsWith('raven://clock') ? (
+                    <RavenAppIcon id="clock" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.includes('section=extensions') ? (
                     <RavenAppIcon id="extensions" className="w-3.5 h-3.5 shrink-0" />
                   ) : entry.url.startsWith('raven://settings') ? (
@@ -489,6 +497,18 @@ export function BrowserChrome({
           >
             <Plus className="w-4 h-4" />
           </button>
+          {settings.showTabCountBadge && (
+            <span
+              title={`Otevřeno panelů: ${tabs.length}`}
+              className={`app-no-drag mb-1 ml-0.5 px-1.5 h-5 min-w-[20px] inline-flex items-center justify-center rounded-md text-[10.5px] font-bold font-mono-tabular shrink-0 ${
+                isAnon
+                  ? 'bg-white/10 text-[#E8EAED]'
+                  : 'bg-black/[0.07] dark:bg-white/[0.1] text-[#3C4043] dark:text-[#E8EAED]'
+              }`}
+            >
+              {tabs.length}
+            </span>
+          )}
         </div>
 
         {/* Right of Tab Strip: Incognito indicator + Native Electron window controls */}
@@ -945,6 +965,10 @@ export function BrowserChrome({
                   { label: 'Překladač', url: RAVEN_TRANSLATE_URL, iconId: 'translate' },
                   { label: 'Poznámky', url: 'raven://notes', iconId: 'notes' },
                   { label: 'Soustředění', url: 'raven://focus', iconId: 'focus' },
+                  { label: 'Tabule', url: 'raven://board', iconId: 'board' },
+                  { label: 'Mapy', url: 'raven://maps', iconId: 'maps' },
+                  { label: 'Kalkulačka', url: 'raven://calc', iconId: 'calc' },
+                  { label: 'Hodiny', url: 'raven://clock', iconId: 'clock' },
                   { label: 'Záložky', url: RAVEN_BOOKMARKS_URL, iconId: 'bookmarks' },
                   { label: 'Historie', url: RAVEN_HISTORY_URL, iconId: 'history' },
                   { label: 'Stahování', url: RAVEN_DOWNLOADS_URL, iconId: 'downloads' },
@@ -1257,6 +1281,10 @@ export function BrowserChrome({
                   { url: RAVEN_TRANSLATE_URL, label: 'Překladač', iconId: 'translate' },
                   { url: 'raven://notes', label: 'Poznámky', iconId: 'notes' },
                   { url: 'raven://focus', label: 'Soustředění', iconId: 'focus' },
+                  { url: 'raven://board', label: 'Tabule', iconId: 'board' },
+                  { url: 'raven://maps', label: 'Mapy', iconId: 'maps' },
+                  { url: 'raven://calc', label: 'Kalkulačka', iconId: 'calc' },
+                  { url: 'raven://clock', label: 'Hodiny', iconId: 'clock' },
                 ] as Array<{ url: string; label: string; iconId: RavenAppIconId }>).map((appItem) => (
                   <button
                     key={appItem.url}

@@ -39,6 +39,10 @@ import {
 import {
   BreathingWidgetContent,
   ColorPaletteWidgetContent,
+  DecisionWidgetContent,
+  HabitsWidgetContent,
+  PasswordWidgetContent,
+  SnippetsWidgetContent,
   StopwatchWidgetContent,
 } from './ExtraHomeWidgets';
 import { loadCalendarEvents } from '../core/calendarStore';
@@ -1969,6 +1973,54 @@ export function HomeWidgets({
                   title="Barevná paleta"
                 >
                   <ColorPaletteWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'habits':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Check className="w-4 h-4 text-emerald-400 shrink-0" />}
+                  title="Denní návyky"
+                >
+                  <HabitsWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'snippets':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<BookOpen className="w-4 h-4 text-amber-400 shrink-0" />}
+                  title="Rychlé úryvky"
+                >
+                  <SnippetsWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'password':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />}
+                  title="Generátor hesel"
+                >
+                  <PasswordWidgetContent />
+                </WidgetShell>
+              );
+
+            case 'decision':
+              return (
+                <WidgetShell
+                  key={id}
+                  {...common}
+                  icon={<Sparkles className="w-4 h-4 text-pink-400 shrink-0" />}
+                  title="Kostka a rozhodovač"
+                >
+                  <DecisionWidgetContent />
                 </WidgetShell>
               );
           }

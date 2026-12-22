@@ -55,6 +55,10 @@ export function resolveRavenIconId(rawUrl: string): RavenAppIconId | null {
   if (u.startsWith('raven://mail')) return 'mail';
   if (u.startsWith('raven://notes')) return 'notes';
   if (u.startsWith('raven://focus')) return 'focus';
+  if (u.startsWith('raven://board')) return 'board';
+  if (u.startsWith('raven://maps')) return 'maps';
+  if (u.startsWith('raven://calc')) return 'calc';
+  if (u.startsWith('raven://clock')) return 'clock';
   if (u.includes('section=bookmarks')) return 'bookmarks';
   if (u.includes('section=history')) return 'history';
   if (u.includes('section=downloads')) return 'downloads';

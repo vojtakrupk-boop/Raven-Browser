@@ -9,18 +9,18 @@ interface ModelCandidate {
 }
 
 const FAST_MODELS: ModelCandidate[] = [
-  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 11000 },
-  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 8000 },
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 18000 },
+  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 25000 },
 ];
 
 const SMART_MODELS: ModelCandidate[] = [
-  { model: 'gemini-helium', thinkingLevel: 'low', timeoutMs: 14000 },
-  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low', timeoutMs: 10000 },
+  { model: 'gemini-helium', thinkingLevel: 'low', timeoutMs: 28000 },
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 18000 },
 ];
 
 const TRANSLATE_MODELS: ModelCandidate[] = [
-  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 7000 },
-  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 12000 },
+  { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', timeoutMs: 10000 },
+  { model: 'gemini-helium', thinkingLevel: 'minimal', timeoutMs: 18000 },
 ];
 
 function getAiClient(): GoogleGenAI | null {
@@ -190,7 +190,13 @@ export async function chatWithRavenAi(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Raven AI momentálně neodpovídá.');
+  if (lastError instanceof Error) {
+    if (lastError.message.startsWith('Timeout:')) {
+      throw new Error('Raven AI odpovídá pomaleji než obvykle. Zkuste to prosím za okamžik znovu.');
+    }
+    throw lastError;
+  }
+  throw new Error('Raven AI momentálně neodpovídá.');
 }
 
 export async function streamChatWithRavenAi(
@@ -263,7 +269,13 @@ export async function streamChatWithRavenAi(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Raven AI momentálně neodpovídá.');
+  if (lastError instanceof Error) {
+    if (lastError.message.startsWith('Timeout:')) {
+      throw new Error('Raven AI odpovídá pomaleji než obvykle. Zkuste to prosím za okamžik znovu.');
+    }
+    throw lastError;
+  }
+  throw new Error('Raven AI momentálně neodpovídá.');
 }
 
 export interface TranslationResult {

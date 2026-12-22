@@ -18,6 +18,11 @@ import {
   RAVEN_HOME_URL,
   stripTrackingParams,
 } from './urlUtils';
+import {
+  resolveStartupTabs,
+  sanitizeRestorableTabs,
+  sanitizeStartupUrls,
+} from './startupSession';
 
 export const DEFAULT_FAVORITES: FavoriteService[] = [
   { id: 'fav-youtube', name: 'YouTube', url: 'https://www.youtube.com', category: 'media', isDefault: true },
@@ -68,7 +73,19 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   voiceLang: 'cs-CZ',
   safeSearch: false,
   openSearchResultsInNewTab: false,
-  startupBehavior: 'home',
+  startupBehavior: 'restore-last',
+  startupUrls: [],
+  restorePinnedTabsAlways: true,
+  blueLightFilter: 0,
+  highContrast: false,
+  focusDimInactive: false,
+  tabSleepMinutes: 30,
+  confirmCloseMultipleTabs: false,
+  autoFocusOmniboxOnNewTab: false,
+  showTabCountBadge: false,
+  showReadingProgressBar: true,
+  panicShieldEnabled: true,
+  developerMode: false,
   homeWidgets: [...DEFAULT_HOME_WIDGETS],
   widgetConfigs: DEFAULT_WIDGET_CONFIGS,
   newsCategories: ['svet', 'veda', 'doprava', 'sport', 'kultura', 'priroda', 'cestovani'],
@@ -470,7 +487,11 @@ export const localStorageAdapter: StorageAdapter = {
     if (typeof window === 'undefined') return;
     try {
       // Never persist anonymous tabs or history when clearHistoryOnExit is active
+      const { tabs: restorableTabs, activeTabId: restorableActiveTabId } =
+        sanitizeRestorableTabs(state.tabs, state.activeTabId);
       const persistable = {
+        tabs: restorableTabs,
+        activeTabId: restorableActiveTabId,
         favorites: state.favorites,
         bookmarks: state.bookmarks,
         readingList: state.readingList || [],
@@ -494,53 +515,87 @@ export const localStorageAdapter: StorageAdapter = {
   },
 };
 
-export function hydrateBrowserState(adapter: StorageAdapter = localStorageAdapter): BrowserState {
+export interface HydratedBrowserStateResult {
+  state: BrowserState;
+  restoredSession: boolean;
+}
+
+export function hydrateBrowserStateDetailed(
+  adapter: StorageAdapter = localStorageAdapter
+): HydratedBrowserStateResult {
   const base = createInitialBrowserState();
   const saved = adapter.load();
-  if (!saved) return base;
+  if (!saved) return { state: base, restoredSession: false };
 
-  return {
-    ...base,
-    favorites: Array.isArray(saved.favorites) && saved.favorites.length > 0 ? saved.favorites : base.favorites,
-    bookmarks: Array.isArray(saved.bookmarks) ? saved.bookmarks : base.bookmarks,
-    readingList: Array.isArray(saved.readingList) ? saved.readingList : base.readingList,
-    history: Array.isArray(saved.history) ? saved.history : base.history,
-    downloads: Array.isArray(saved.downloads) ? saved.downloads : base.downloads,
-    settings: saved.settings
-      ? {
-          ...base.settings,
-          ...saved.settings,
-          homeWidgets: Array.isArray(saved.settings.homeWidgets)
-            ? saved.settings.homeWidgets
-            : base.settings.homeWidgets,
-          widgetConfigs: normalizeWidgetConfigs(saved.settings.widgetConfigs),
-          newsCategories: Array.isArray(saved.settings.newsCategories) && saved.settings.newsCategories.length > 0
+  const mergedSettings: BrowserSettings = saved.settings
+    ? {
+        ...base.settings,
+        ...saved.settings,
+        startupUrls: sanitizeStartupUrls(saved.settings.startupUrls),
+        homeWidgets: Array.isArray(saved.settings.homeWidgets)
+          ? saved.settings.homeWidgets
+          : base.settings.homeWidgets,
+        widgetConfigs: normalizeWidgetConfigs(saved.settings.widgetConfigs),
+        newsCategories:
+          Array.isArray(saved.settings.newsCategories) && saved.settings.newsCategories.length > 0
             ? saved.settings.newsCategories
             : base.settings.newsCategories,
-          newsBlockedSources: Array.isArray(saved.settings.newsBlockedSources)
-            ? saved.settings.newsBlockedSources
-            : base.settings.newsBlockedSources,
-          newsBlockedKeywords: Array.isArray(saved.settings.newsBlockedKeywords)
-            ? saved.settings.newsBlockedKeywords
-            : base.settings.newsBlockedKeywords,
-          adBlockAllowlist: Array.isArray(saved.settings.adBlockAllowlist)
-            ? saved.settings.adBlockAllowlist
-            : base.settings.adBlockAllowlist,
-          installedExtensions: Array.isArray(saved.settings.installedExtensions)
-            ? saved.settings.installedExtensions
-                .map((ext) => normalizeInstalledExtension(ext))
-                .filter((ext): ext is NonNullable<typeof ext> => Boolean(ext))
-            : base.settings.installedExtensions,
-          wallpaper:
-            saved.settings.wallpaper === 'chrome-clean' ? 'lake' : saved.settings.wallpaper ?? base.settings.wallpaper,
-          permissions: {
-            ...base.settings.permissions,
-            ...(saved.settings.permissions || {}),
-          },
-        }
-      : base.settings,
-    privacyStats: saved.privacyStats
-      ? { ...base.privacyStats, ...saved.privacyStats, adsBlocked: saved.privacyStats.adsBlocked ?? 0 }
-      : base.privacyStats,
+        newsBlockedSources: Array.isArray(saved.settings.newsBlockedSources)
+          ? saved.settings.newsBlockedSources
+          : base.settings.newsBlockedSources,
+        newsBlockedKeywords: Array.isArray(saved.settings.newsBlockedKeywords)
+          ? saved.settings.newsBlockedKeywords
+          : base.settings.newsBlockedKeywords,
+        adBlockAllowlist: Array.isArray(saved.settings.adBlockAllowlist)
+          ? saved.settings.adBlockAllowlist
+          : base.settings.adBlockAllowlist,
+        installedExtensions: Array.isArray(saved.settings.installedExtensions)
+          ? saved.settings.installedExtensions
+              .map((ext) => normalizeInstalledExtension(ext))
+              .filter((ext): ext is NonNullable<typeof ext> => Boolean(ext))
+          : base.settings.installedExtensions,
+        wallpaper:
+          saved.settings.wallpaper === 'chrome-clean'
+            ? 'lake'
+            : saved.settings.wallpaper ?? base.settings.wallpaper,
+        permissions: {
+          ...base.settings.permissions,
+          ...(saved.settings.permissions || {}),
+        },
+      }
+    : base.settings;
+
+  const startup = resolveStartupTabs({
+    startupBehavior: mergedSettings.startupBehavior || 'restore-last',
+    homeUrl: mergedSettings.homeUrl,
+    startupUrls: mergedSettings.startupUrls,
+    restorePinnedTabsAlways: mergedSettings.restorePinnedTabsAlways !== false,
+    savedTabs: saved.tabs,
+    savedActiveTabId: saved.activeTabId,
+  });
+
+  return {
+    state: {
+      ...base,
+      tabs: startup.tabs,
+      activeTabId: startup.activeTabId,
+      favorites:
+        Array.isArray(saved.favorites) && saved.favorites.length > 0
+          ? saved.favorites
+          : base.favorites,
+      bookmarks: Array.isArray(saved.bookmarks) ? saved.bookmarks : base.bookmarks,
+      readingList: Array.isArray(saved.readingList) ? saved.readingList : base.readingList,
+      history: Array.isArray(saved.history) ? saved.history : base.history,
+      downloads: Array.isArray(saved.downloads) ? saved.downloads : base.downloads,
+      settings: mergedSettings,
+      privacyStats: saved.privacyStats
+        ? { ...base.privacyStats, ...saved.privacyStats, adsBlocked: saved.privacyStats.adsBlocked ?? 0 }
+        : base.privacyStats,
+    },
+    restoredSession: startup.restoredSession,
   };
+}
+
+export function hydrateBrowserState(adapter: StorageAdapter = localStorageAdapter): BrowserState {
+  return hydrateBrowserStateDetailed(adapter).state;
 }

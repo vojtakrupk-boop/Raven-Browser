@@ -8,7 +8,7 @@ export type AccentTheme = 'indigo' | 'ocean' | 'emerald' | 'rose' | 'amber' | 's
 
 export type FontScaleOption = 'small' | 'normal' | 'large';
 
-export type StartupBehavior = 'home' | 'restore-last' | 'raven-ai';
+export type StartupBehavior = 'home' | 'restore-last' | 'specific-pages' | 'raven-ai';
 
 export type SearchEngineOption = 'raven-hybrid' | 'raven-wikipedia' | 'google' | 'seznam' | 'duckduckgo';
 
@@ -41,6 +41,7 @@ export type SettingsSection =
   | 'privacy'
   | 'shortcuts'
   | 'downloads'
+  | 'special'
   | 'desktop';
 
 export interface TabHistoryEntry {
@@ -140,6 +141,18 @@ export interface BrowserSettings {
   safeSearch?: boolean;
   openSearchResultsInNewTab?: boolean;
   startupBehavior?: StartupBehavior;
+  startupUrls?: string[];
+  restorePinnedTabsAlways?: boolean;
+  blueLightFilter?: number;
+  highContrast?: boolean;
+  focusDimInactive?: boolean;
+  tabSleepMinutes?: number;
+  confirmCloseMultipleTabs?: boolean;
+  autoFocusOmniboxOnNewTab?: boolean;
+  showTabCountBadge?: boolean;
+  showReadingProgressBar?: boolean;
+  panicShieldEnabled?: boolean;
+  developerMode?: boolean;
   homeWidgets?: string[];
   widgetConfigs?: import('./widgetConfigs').WidgetConfigs;
   newsCategories?: NeutralNewsCategory[];
